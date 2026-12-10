@@ -1,52 +1,13 @@
+{% extends "admin/admin_base.html" %}
 {% load static %}
-<!DOCTYPE html>
-<html lang="en"><head><script>document.documentElement.classList.add('page-entering');</script><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{% block title %}Booking #1042 | Saltwind Resort{% endblock %}</title>
-<link rel="icon" href="{% static 'img/logo.svg' %}" type="image/svg+xml">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600;700&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="{% static 'css/variables.css' %}">
-<link rel="stylesheet" href="{% static 'css/base.css' %}">
-<link rel="stylesheet" href="{% static 'css/components.css' %}">
-<link rel="stylesheet" href="{% static 'css/forms.css' %}">
-<link rel="stylesheet" href="{% static 'css/dashboard.css' %}">
-<link rel="stylesheet" href="{% static 'css/responsive.css' %}">
-
-</head><body><div class="page-loader" role="status" aria-live="polite" aria-label="Loading page" aria-hidden="true"><div class="page-loader__panel"><span class="page-loader__symbol" aria-hidden="true"></span><span class="page-loader__brand">Saltwind Resort</span><span class="page-loader__message">One moment, please</span><span class="page-loader__progress" aria-hidden="true"><i></i></span></div></div>
-<a class="skip" href="#main">Skip to content</a>
-<div class="admin">
-<!-- SIDEBAR START ({% include 'components/sidebar.html' %}) -->
-<aside class="sidebar" data-sidebar aria-label="Admin navigation">
-<a class="brand" href="{% url 'admin_dashboard' %}"><img src="{% static 'img/logo.svg' %}" alt="" width="30" height="30">Saltwind Admin</a>
-<h2>Overview</h2><a href="{% url 'admin_dashboard' %}">Dashboard</a>
-<h2>Manage</h2><a href="{% url 'admin_room_list' %}">Rooms</a><a href="{% url 'admin_food_list' %}">Food menu</a><a href="{% url 'admin_service_list' %}">Services</a>
-<h2>Operations</h2><a href="{% url 'admin_booking_list' %}">Bookings</a><a href="{% url 'admin_bill_list' %}">Bills and payments</a><a href="{% url 'admin_guest_requests' %}">Guest requests</a><a href="{% url 'admin_customer_list' %}">Customers</a>
-</aside><div class="overlay" data-overlay></div>
-<!-- SIDEBAR END -->
-<div class="admin__main">
-<!-- TOPBAR START -->
-<header class="topbar"><div class="row"><button class="sidebar-toggle" data-sidebar-toggle aria-expanded="false">Menu</button><span class="topbar__title">Administration</span></div>
-<div class="row">
-<div class="dropdown" data-dropdown><button class="dropdown__btn" data-dropdown-btn aria-expanded="false" aria-haspopup="true">Notifications <span class="badge badge--pending">1</span></button>
-<div class="dropdown__menu"><a href="{% url 'admin_booking_list' %}">1 booking request is waiting for review</a><a href="{% url 'admin_bill_list' %}">1 confirmed booking is still unpaid</a></div></div>
-<div class="dropdown" data-dropdown><button class="dropdown__btn" data-dropdown-btn aria-expanded="false" aria-haspopup="true">Admin account</button>
-<div class="dropdown__menu"><a href="{% url 'home' %}">View guest site</a><form method="post" action="{% url 'logout' %}">{% csrf_token %}<button type="submit" class="dropdown__link">Log out</button></form></div></div>
-</div></header>
-<!-- TOPBAR END -->
-<main id="main" class="admin__content" data-booking-detail>
-<!-- CONTENT START ({% block content %}) -->
+{% block title %}Booking #1042 | Saltwind Resort{% endblock %}
+{% block content %}
 <nav aria-label="Breadcrumb"><ol class="breadcrumb"><li><a href="{% url 'admin_dashboard' %}">Dashboard</a></li><li><a href="{% url 'admin_booking_list' %}">Bookings</a></li><li aria-current="page">#<span data-booking-id>1042</span></li></ol></nav><div class="page-head"><h1>Booking #<span data-booking-id>1042</span></h1><div class="row"><span class="badge badge--pending" data-booking-status>Pending</span><span class="badge badge--unpaid" data-booking-payment>Unpaid</span></div></div><div class="grid grid--2"><div class="card"><h2 class="card__title">Request</h2><dl class="summary"><dt>Guest</dt><dd data-booking-guest>Rahim Uddin</dd><dt>Room</dt><dd data-booking-room>Deluxe Sea View (204)</dd><dt>Dates</dt><dd data-booking-dates>12 Dec &ndash; 14 Dec (2 nights)</dd><dt>Guests</dt><dd data-booking-guests>2</dd><dt>Sent</dt><dd data-booking-sent>07 Dec 2026</dd></dl></div>
 <div class="card"><h2 class="card__title">Bill</h2><dl class="summary"><dt>Room</dt><dd data-booking-room-charge>BDT 8,000</dd><dt>Extra food</dt><dd data-booking-food>BDT 500</dd><dt>Extra services</dt><dd data-booking-services>BDT 300</dd><dt>Total</dt><dd><strong data-booking-total>BDT 8,800</strong></dd></dl></div></div>
 <div class="form-actions"><button class="btn btn--primary" data-modal-open="approve-modal" data-record-id="1042" data-action="approve" data-confirm-text="Approve booking #1042? Its status becomes Confirmed.">Approve</button><button class="btn btn--danger" data-modal-open="reject-modal" data-record-id="1042" data-action="reject" data-confirm-text="Reject booking #1042? Its status becomes Rejected.">Reject</button><a class="btn btn--ghost" href="{% url 'admin_booking_list' %}">Back to bookings</a></div>
-<!-- CONTENT END -->
-</main></div></div>
-<div class="modal" id="approve-modal" role="dialog" aria-modal="true" aria-labelledby="approve-modal-t" hidden><div class="modal__box"><h2 id="approve-modal-t">Approve booking</h2><p data-modal-text></p>
-<form method="post"><input type="hidden" name="record_id"><input type="hidden" name="action">{% csrf_token %}<div class="modal__actions"><button type="button" class="btn btn--ghost" data-modal-close>Cancel</button><button type="submit" class="btn btn--primary">Approve</button></div></form></div></div><div class="modal" id="reject-modal" role="dialog" aria-modal="true" aria-labelledby="reject-modal-t" hidden><div class="modal__box"><h2 id="reject-modal-t">Reject booking</h2><p data-modal-text></p>
-<form method="post"><input type="hidden" name="record_id"><input type="hidden" name="action">{% csrf_token %}<div class="modal__actions"><button type="button" class="btn btn--ghost" data-modal-close>Cancel</button><button type="submit" class="btn btn--danger">Reject</button></div></form></div></div>
-<script src="{% static 'js/main.js' %}" defer></script>
-<script src="{% static 'js/navigation.js' %}" defer></script>
+{% endblock %}
+{% block extra_js %}
 <script src="{% static 'js/interactions.js' %}" defer></script>
 <script src="{% static 'js/forms.js' %}" defer></script>
 <script src="{% static 'js/charts.js' %}" defer></script>
-<script src="{% static 'js/animations.js' %}" defer></script>
-
-</body></html>
+{% endblock %}
