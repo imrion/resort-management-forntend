@@ -1,0 +1,54 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en"><head><script>document.documentElement.classList.add('page-entering');</script><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{% block title %}Deluxe Sea View | Saltwind Resort{% endblock %}</title>
+<link rel="icon" href="{% static 'img/logo.svg' %}" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600;700&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{% static 'css/variables.css' %}">
+<link rel="stylesheet" href="{% static 'css/base.css' %}">
+<link rel="stylesheet" href="{% static 'css/components.css' %}">
+<link rel="stylesheet" href="{% static 'css/forms.css' %}">
+<link rel="stylesheet" href="{% static 'css/home.css' %}">
+<link rel="stylesheet" href="{% static 'css/responsive.css' %}">
+
+</head><body><div class="page-loader" role="status" aria-live="polite" aria-label="Loading page" aria-hidden="true"><div class="page-loader__panel"><span class="page-loader__symbol" aria-hidden="true"></span><span class="page-loader__brand">Saltwind Resort</span><span class="page-loader__message">One moment, please</span><span class="page-loader__progress" aria-hidden="true"><i></i></span></div></div>
+<a class="skip" href="#main">Skip to content</a>
+<!-- NAVBAR START ({% include 'components/navbar.html' %}) -->
+<header class="site-header"><div class="container site-header__in">
+<a class="brand" href="{% url 'home' %}"><img src="{% static 'img/logo.svg' %}" alt="" width="30" height="30">Saltwind Resort</a>
+<button class="nav-toggle" data-nav-toggle aria-expanded="false" aria-controls="main-nav" aria-label="Open menu"><span></span></button>
+<nav id="main-nav" class="site-nav" data-nav aria-label="Main">
+<a href="{% url 'home' %}">Home</a><a href="{% url 'room_list' %}">Rooms</a><a href="{% url 'food_menu' %}">Dining</a>{% if user.is_authenticated %}<a href="{% url 'my_bookings' %}">My bookings</a>{% endif %}
+<a class="btn btn--primary btn--sm nav-book" href="{% url 'room_list' %}">Book now</a><span class="site-nav__auth">
+{% if user.is_authenticated %}
+<form method="post" action="{% url 'logout' %}" class="nav-logout">{% csrf_token %}<button class="btn btn--primary btn--sm" type="submit">Log out</button></form>
+{% else %}
+<a class="btn btn--ghost btn--sm" href="{% url 'login' %}">Log in</a><a class="btn btn--primary btn--sm" href="{% url 'register' %}">Create account</a>
+{% endif %}</span>
+</nav></div></header>
+<!-- NAVBAR END -->
+<main id="main" data-room-detail data-room-list-url="{% url 'room_list' %}" data-image-101="{% static 'img/room-1.svg' %}" data-image-112="{% static 'img/room-3.svg' %}" data-image-204="{% static 'img/room-2.svg' %}" data-image-308="{% static 'img/room-4.svg' %}">
+<!-- CONTENT START ({% block content %}) -->
+<div class="container section section--tight"><nav aria-label="Breadcrumb"><ol class="breadcrumb"><li><a href="{% url 'home' %}">Home</a></li><li><a href="{% url 'room_list' %}">Rooms</a></li><li aria-current="page">Deluxe Sea View</li></ol></nav><div class="grid" data-split>
+<div><img class="thumb" data-room-image src="{% static 'img/room-2.svg' %}" alt="Deluxe Sea View, room 204" width="900" height="600"><span class="eyebrow">Room <span data-room-number>204</span> · <span data-room-type>Deluxe</span></span><h1 data-room-name>Deluxe Sea View</h1>
+<p data-room-description>A bright corner room facing the water, with a king bed, a writing desk and a private balcony.</p>
+<dl class="summary"><dt>Sleeps</dt><dd data-room-capacity>2 guests</dd><dt>Meals</dt><dd data-room-meals>Breakfast included</dd></dl></div>
+<aside class="card bill"><p class="price"><span data-room-price>BDT 4,000</span> <small>/ night</small></p><p class="muted" data-room-meal-note>Included meals follow the room meal plan and are not charged again as extra food.</p><a class="btn btn--primary btn--block" href="{% url 'booking_create' %}?room=204" data-room-book data-book-url="{% url 'booking_create' %}">Request this room</a></aside></div></div>
+<!-- CONTENT END -->
+</main>
+<!-- FOOTER START ({% include 'components/footer.html' %}) -->
+<footer class="site-footer"><div class="container"><div class="grid grid--3">
+<div><h3>Saltwind Resort</h3><p>A calm coastal stay, with rooms, dining and helpful guest services in one place.</p></div>
+<div><h3>Guests</h3><ul><li><a href="{% url 'room_list' %}">Browse rooms</a></li><li><a href="{% url 'food_menu' %}">Dining menu</a></li><li><a href="{% url 'my_bookings' %}">My bookings</a></li></ul></div>
+<div class="footer-contact"><span class="footer-kicker">A personal touch</span><h3>Need a hand?</h3><p>Leave your email and the resort team can get back to you.</p><form class="footer-form" method="post" data-validate data-demo>{% csrf_token %}<label class="sr-only" for="footer-email">Your email address</label><input id="footer-email" name="email" type="email" placeholder="Your email address" autocomplete="email" required><p class="field__error" data-error-for="footer-email" role="alert"></p><button type="submit" aria-label="Request a reply">Send <span aria-hidden="true">→</span></button></form></div>
+</div><p class="site-footer__base">&copy; <span data-year>2026</span> Saltwind Resort. All rights reserved.</p></div></footer>
+<!-- FOOTER END -->
+
+<script src="{% static 'js/main.js' %}" defer></script>
+<script src="{% static 'js/navigation.js' %}" defer></script>
+<script src="{% static 'js/interactions.js' %}" defer></script>
+<script src="{% static 'js/forms.js' %}" defer></script>
+<script src="{% static 'js/charts.js' %}" defer></script>
+<script src="{% static 'js/animations.js' %}" defer></script>
+
+</body></html>
