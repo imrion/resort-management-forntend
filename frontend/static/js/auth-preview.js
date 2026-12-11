@@ -13,11 +13,22 @@
   };
   const normalized = value => String(value || '').trim().toLowerCase();
   const accountKey = user => normalized(user?.username || user?.email || 'demo-guest');
+  const previewBookings = (user, activeGuest = false) => {
+    const guestName = user?.fullName || user?.username || 'Demo Guest';
+    const booking = (data) => ({ guestName, guestCount:2, ...data });
+    const confirmed = booking({ id:'1042', bookingId:'1042', bookingStatus:'CONFIRMED', stayStatus:activeGuest?'CHECKED_IN':'UPCOMING', room:'204', roomType:'Deluxe Sea View', checkIn:activeGuest?'2026-12-10':'2027-01-10', checkOut:activeGuest?'2026-12-12':'2027-01-12', totalAmount:8800 });
+    const pending = booking({ id:'1051', bookingId:'1051', bookingStatus:'PENDING', stayStatus:'UPCOMING', room:'112', roomType:'Garden Double', checkIn:'2026-12-20', checkOut:'2026-12-22', totalAmount:6900 });
+    const rejected = booking({ id:'0987', bookingId:'0987', bookingStatus:'REJECTED', stayStatus:'NOT_STARTED', room:'101', roomType:'Garden Single', checkIn:'2026-11-15', checkOut:'2026-11-16', guestCount:1, totalAmount:2500 });
+    const cancelled = booking({ id:'0972', bookingId:'0972', bookingStatus:'CANCELLED', stayStatus:'NOT_STARTED', room:'114', roomType:'Garden Double', checkIn:'2026-10-10', checkOut:'2026-10-12', totalAmount:6900 });
+    if (!activeGuest) return [confirmed, pending, rejected, cancelled];
+    const completed = booking({ id:'1018', bookingId:'1018', bookingStatus:'COMPLETED', stayStatus:'CHECKED_OUT', room:'112', roomType:'Garden Double', checkIn:'2026-11-02', checkOut:'2026-11-04', totalAmount:6900 });
+    return [confirmed, pending, rejected, cancelled, completed];
+  };
   const readSession = () => read(sessionStorage, SESSION_KEY, null);
   const readStays = user => {
     const all = read(localStorage, STAYS_KEY, {});
     if (Array.isArray(all[accountKey(user)])) return all[accountKey(user)];
-    return [{ id:'preview-confirmed-1', bookingStatus:'CONFIRMED', stayStatus:'UPCOMING', room:'204' }];
+    return previewBookings(user);
   };
   const saveStays = (user, stays) => {
     const all = read(localStorage, STAYS_KEY, {});
@@ -87,12 +98,8 @@
   }
 
   function setLogin(user, mode) {
-    const stays = mode === 'active-guest'
-      ? [
-          { id:'1018', bookingId:'1018', bookingStatus:'COMPLETED', stayStatus:'CHECKED_OUT', room:'112', checkIn:'2026-11-02', checkOut:'2026-11-04' },
-          { id:'1042', bookingId:'1042', bookingStatus:'CONFIRMED', stayStatus:'CHECKED_IN', room:'204', checkIn:'2026-12-10', checkOut:'2026-12-12', eligible:true }
-        ]
-      : [{ id:'1042', bookingId:'1042', bookingStatus:'CONFIRMED', stayStatus:'UPCOMING', room:'204', checkIn:'2026-12-10', checkOut:'2026-12-12' }];
+    const stays = previewBookings(user, mode === 'active-guest');
+    if (mode === 'active-guest') stays[0].eligible = true;
     saveStays(user,stays);
     write(sessionStorage,SESSION_KEY,{isAuthenticated:true,user,startedAt:new Date().toISOString()});
   }
@@ -157,7 +164,7 @@
     const username=(input?.value||'demo-guest').trim();
     const fullName=username.includes('@')?username.split('@')[0].replace(/[._-]+/g,' ').replace(/\b\w/g,c=>c.toUpperCase()):username.replace(/[._-]+/g,' ').replace(/\b\w/g,c=>c.toUpperCase());
     const email=username.includes('@')?username:`${username.toLowerCase().replace(/\s+/g,'.')}@example.test`;
-    const user={username,email,fullName:fullName||'Demo Guest',phone:'01XXXXXXXXX',mock:true};
+    const user={username,email,fullName:fullName||'Demo Guest',phone:'01700000000',mock:true};
     const mode=form.querySelector('[name="mock_account_state"]')?.value||'registered';
     setLogin(user,mode);
     const params=new URLSearchParams(location.search);

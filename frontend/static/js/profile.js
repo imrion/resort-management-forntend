@@ -22,8 +22,10 @@
     const summary=page.querySelector('[data-profile-email-summary]');if(summary)summary.textContent=values.email||'Email not provided';
     const avatar=page.querySelector('[data-profile-avatar]');if(avatar)avatar.textContent=String(values.name||'G').trim().split(/\s+/).slice(0,2).map(part=>part.charAt(0)).join('').toUpperCase();
     const username=display('username');if(username)username.textContent=profile.username||'guest.preview';
-    const account=display('account');if(account)account.textContent=current?.isAuthenticated&&current.hasActiveStay?'Active guest mock':'Guest profile preview';
-    const stateBadge=page.querySelector('[data-profile-state]');if(stateBadge){const active=Boolean(current?.isAuthenticated&&current.hasActiveStay);stateBadge.textContent=active?'Active guest':'Guest preview';stateBadge.classList.toggle('badge--confirmed',active);stateBadge.classList.toggle('badge--pending',!active);}
+    const active=Boolean(current?.isAuthenticated&&current.hasActiveStay);
+    const accountLabel=current?.isAuthenticated?(active?'Active guest preview':'Registered customer preview'):'Guest profile preview';
+    const account=display('account');if(account)account.textContent=accountLabel;
+    const stateBadge=page.querySelector('[data-profile-state]');if(stateBadge){stateBadge.textContent=current?.isAuthenticated?(active?'Active guest':'Registered customer'):'Guest preview';stateBadge.classList.toggle('badge--confirmed',active);stateBadge.classList.toggle('badge--pending',!active);}
   }
   page.querySelector('[data-profile-edit]')?.addEventListener('click',()=>{
     original=snapshot();form.hidden=false;input('name')?.focus();

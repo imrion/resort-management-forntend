@@ -31,27 +31,67 @@
 
   // Django pages receive server context later; browser-only preview behavior stays isolated here.
   if (!document.body.hasAttribute('data-auth-preview')) return;
-  const BOOKING = { id:'1042', room:'Deluxe Sea View', roomNumber:'204', checkIn:'10 Dec 2026', checkOut:'12 Dec 2026', status:'Confirmed', guests:2, total:8800 };
-  const FOLIO = { total:8800, paid:0, balance:8800 };
+  const previewState = window.RMSAuthPreview?.getState?.() || {};
+  const statusNames = { PENDING:'Pending', CONFIRMED:'Confirmed', REJECTED:'Rejected', CANCELLED:'Cancelled', COMPLETED:'Completed' };
+  const statusClasses = { PENDING:'badge--pending', CONFIRMED:'badge--confirmed', REJECTED:'badge--rejected', CANCELLED:'badge--cancelled', COMPLETED:'badge--completed' };
+  const dateLabel = value => {
+    if (!value) return 'Date not recorded';
+    const date = new Date(`${value}T00:00:00`);
+    return Number.isNaN(date.getTime()) ? 'Date not recorded' : date.toLocaleDateString(undefined, { day:'2-digit', month:'short', year:'numeric' });
+  };
+  const activeStay = previewState.activeStays?.[0];
+  const BOOKING = activeStay ? {
+    id:String(activeStay.bookingId || activeStay.id || '—'),
+    room:activeStay.roomType || activeStay.roomName || 'Room',
+    roomNumber:String(activeStay.roomNumber || activeStay.room || '—'),
+    checkIn:dateLabel(activeStay.checkIn),
+    checkOut:dateLabel(activeStay.checkOut),
+    status:statusNames[String(activeStay.bookingStatus || '').toUpperCase()] || 'Confirmed',
+    guests:Number(activeStay.guestCount || activeStay.guests || 1),
+    total:Number(activeStay.totalAmount ?? activeStay.total ?? 0)
+  } : null;
+  const FOLIO = { total:BOOKING?.total || 0, paid:0, balance:BOOKING?.total || 0 };
   const ordersNow = () => read('orders');
   const servicesNow = () => read('services');
 
-  // The same preview booking and folio are reflected on every relevant page.
-  const bookingRow = $('[data-booking-preview="1042"]');
-  if (bookingRow) {
-    const cells = bookingRow.cells;
-    if (cells.length >= 5) {
-      cells[0].textContent = `#${BOOKING.id}`;
-      cells[1].textContent = `${BOOKING.room} (${BOOKING.roomNumber})`;
-      cells[2].textContent = `${BOOKING.checkIn.replace(' 2026','')} – ${BOOKING.checkOut.replace(' 2026','')}`;
-      const badge = $('.badge', cells[3]);
-      if (badge) { badge.textContent = BOOKING.status; badge.className = 'badge badge--confirmed'; }
-      cells[4].textContent = money(BOOKING.total);
-      const billLink = $('a[href*="bill"]', cells[5] || bookingRow);
-      if (billLink && !window.RMSAuthPreview?.getState?.().hasActiveStay) billLink.hidden = true;
-    }
+  // Booking history uses the same account-scoped stay records as the access preview.
+  const bookingList = $('[data-booking-list]');
+  if (bookingList) {
+    const stays = [...(previewState.stays || [])].sort((a,b) => String(b.checkIn || '').localeCompare(String(a.checkIn || '')));
+    bookingList.replaceChildren();
+    const empty = $('[data-empty-for="my-table"]');
+    const tableWrap = $('#my-table')?.closest('.table-wrap');
+    if (tableWrap) tableWrap.hidden = stays.length === 0;
+    if (empty) empty.hidden = stays.length > 0;
+    stays.forEach(stay => {
+      const statusKey = String(stay.bookingStatus || stay.status || 'PENDING').toUpperCase();
+      const statusText = statusNames[statusKey] || 'Pending';
+      const row = document.createElement('tr');
+      row.dataset.bookingPreview = String(stay.bookingId || stay.id || '');
+      const values = [
+        `#${stay.bookingId || stay.id || '—'}`,
+        `${stay.roomType || stay.roomName || 'Room details pending'}${stay.roomNumber || stay.room ? ` (${stay.roomNumber || stay.room})` : ''}`,
+        `${dateLabel(stay.checkIn)} – ${dateLabel(stay.checkOut)}`,
+        `${previewState.user?.fullName || stay.guestName || 'Guest'} · ${Number(stay.guestCount || stay.guests || 1)} guest${Number(stay.guestCount || stay.guests || 1) === 1 ? '' : 's'}`
+      ];
+      values.forEach(value => { const cell=document.createElement('td'); cell.textContent=value; row.append(cell); });
+      const statusCell=document.createElement('td');
+      const badge=document.createElement('span'); badge.className=`badge ${statusClasses[statusKey] || 'badge--pending'}`; badge.textContent=statusText; statusCell.append(badge); row.append(statusCell);
+      const amountCell=document.createElement('td'); amountCell.className='num'; amountCell.textContent=money(stay.totalAmount ?? stay.total); row.append(amountCell);
+      const actionCell=document.createElement('td');
+      const actions=document.createElement('div'); actions.className='actions';
+      const bookingId=String(stay.bookingId || stay.id || '');
+      if (stay.stayStatus === 'CHECKED_IN' && previewState.hasActiveStay) {
+        const bill=document.createElement('a'); bill.className='btn btn--ghost btn--sm'; bill.href=`bill.html?booking=${encodeURIComponent(bookingId)}`; bill.textContent='View bill'; actions.append(bill);
+      }
+      if (['PENDING','CONFIRMED'].includes(statusKey)) {
+        const cancel=document.createElement('button'); cancel.type='button'; cancel.className='btn btn--ghost btn--sm'; cancel.dataset.modalOpen='cancel-modal'; cancel.dataset.recordId=bookingId; cancel.dataset.action='request-cancellation'; cancel.dataset.confirmText=`Request cancellation of booking #${bookingId}?`; cancel.textContent='Request cancellation'; actions.append(cancel);
+      }
+      if (!actions.children.length) { const note=document.createElement('span'); note.className='muted'; note.textContent='—'; actions.append(note); }
+      actionCell.append(actions); row.append(actionCell); bookingList.append(row);
+    });
   }
-  const billId = $('[data-bill-booking-id]');
+  const billId = BOOKING && $('[data-bill-booking-id]');
   if (billId) {
     $$('[data-bill-booking-id]').forEach(node => { node.textContent = BOOKING.id; });
     $('[data-folio-room]') && ($('[data-folio-room]').textContent = `${BOOKING.room} (${BOOKING.roomNumber})`);
@@ -79,7 +119,7 @@
   }
 
   const dashboardStats = $$('.guest-stats .guest-stat');
-  if (dashboardStats.length >= 4) {
+  if (BOOKING && dashboardStats.length >= 4) {
     const latestOrder = ordersNow()[0], services = servicesNow();
     const values = [
       ['Checked in', `Room ${BOOKING.roomNumber}`],
