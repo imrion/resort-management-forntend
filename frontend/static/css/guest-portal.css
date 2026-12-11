@@ -29,13 +29,17 @@
 .admin-guest-requests__inbox-head{align-items:center;gap:1rem 1.5rem}
 .admin-guest-requests__inbox-head h2{margin:0}
 .admin-guest-requests__inbox+.portal-panel{margin-block-start:1.5rem}
-.admin-guest-requests__toolbar{display:grid;grid-template-columns:minmax(0,1fr) minmax(150px,190px);align-items:center;gap:.65rem;width:min(100%,540px);margin:0}
+.admin-guest-requests__toolbar{display:grid;grid-template-columns:minmax(0,1fr) minmax(130px,160px) auto;align-items:center;gap:.65rem;width:min(100%,620px);margin:0}
 .admin-guest-requests__toolbar input[type=search],.admin-guest-requests__toolbar select{width:100%;min-width:0;margin:0}
+.portal--admin .admin-guest-requests__toolbar select{color:#f5f7fa!important;background:rgba(18,36,56,.92)!important;border:1px solid rgba(255,255,255,.2);transition:background-color .18s ease,color .18s ease,border-color .18s ease,box-shadow .18s ease}
+.portal--admin .admin-guest-requests__toolbar select:hover,.portal--admin .admin-guest-requests__toolbar select:focus-visible{color:#17212a!important;background:#fff!important;border-color:var(--gold);box-shadow:0 0 0 3px rgba(214,173,96,.2);outline:none}
+.portal--admin .admin-guest-requests__toolbar select option{color:#f5f7fa;background-color:#122438}
+.portal--admin .admin-guest-requests__toolbar select option:hover,.portal--admin .admin-guest-requests__toolbar select option:checked{color:#17212a!important;background:#fff!important}
 .admin-guest-requests__empty{margin-block-start:1rem;padding:clamp(1.15rem,2.4vw,1.75rem) 1rem}
 .admin-guest-requests__empty h3{margin:0 0 .45rem}
 .admin-guest-requests__empty p{max-width:56ch;margin:0 auto;text-align:center}
-@media(max-width:700px){.portal--admin .admin-guest-requests{padding:1.5rem 1rem 1.5rem}.admin-guest-requests__inbox-head{align-items:stretch;flex-direction:column}.admin-guest-requests__toolbar{width:100%;grid-template-columns:minmax(0,1fr) minmax(140px,.7fr)}}
-@media(max-width:420px){.admin-guest-requests__toolbar{grid-template-columns:1fr}.portal--admin .admin__content.admin-guest-requests > .admin-guest-requests__summary{margin-block-start:1rem;margin-block-end:1.25rem}}
+@media(max-width:700px){.portal--admin .admin-guest-requests{padding:1.5rem 1rem 1.5rem}.admin-guest-requests__inbox-head{align-items:stretch;flex-direction:column}.admin-guest-requests__toolbar{width:100%;grid-template-columns:minmax(0,1fr) minmax(140px,.7fr)}.admin-guest-requests__toolbar button{grid-column:1/-1;justify-self:start}}
+@media(max-width:420px){.admin-guest-requests__toolbar{grid-template-columns:1fr}.admin-guest-requests__toolbar button{grid-column:auto;width:100%}.portal--admin .admin__content.admin-guest-requests > .admin-guest-requests__summary{margin-block-start:1rem;margin-block-end:1.25rem}}
 
 /* Photo-led guest dashboard, following the supplied resort portal reference. */
 body.portal{position:relative;background:#0b1420}
