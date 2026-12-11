@@ -30,13 +30,13 @@ The current project root contains only these three directories; it has no Django
 
 ```text
 frontend/
-├── pages/                         # 29 standalone HTML previews
+├── pages/                         # 30 standalone HTML previews
 ├── static/
 │   ├── css/                       # 9 stylesheets
 │   ├── img/                       # 6 local SVG assets
-│   └── js/                        # 11 vanilla JavaScript files
+│   └── js/                        # 12 vanilla JavaScript files
 └── templates/
-    ├── *.html                     # base.html plus 29 root-level leaf templates
+    ├── *.html                     # base.html plus 30 root-level leaf templates
     ├── public/customer_base.html
     ├── guest/guest_base.html
     ├── admin/admin_base.html
@@ -44,9 +44,9 @@ frontend/
     └── DJANGO_INTEGRATION.md
 ```
 
-The current root-level leaf templates are `403.html`, `404.html`, `admin-bills.html`, `admin-booking-detail.html`, `admin-bookings.html`, `admin-customers.html`, `admin-dashboard.html`, `admin-food-form.html`, `admin-foods.html`, `admin-guest-requests.html`, `admin-room-form.html`, `admin-rooms.html`, `admin-service-form.html`, `admin-services.html`, `bill.html`, `booking.html`, `food-menu.html`, `guest-dashboard.html`, `guest-food-order.html`, `guest-orders.html`, `guest-profile.html`, `guest-services.html`, `index.html`, `login.html`, `my-bookings.html`, `profile.html`, `register.html`, `room-detail.html`, and `rooms.html`. Keep these filenames at the root of `templates/`; templates are rendered by their existing names, for example `guest-food-order.html`, while layouts and partials are addressed by relative template names such as `guest/guest_base.html` and `components/guest_sidebar.html`.
+The current root-level leaf templates are `403.html`, `404.html`, `admin-bills.html`, `admin-booking-detail.html`, `admin-bookings.html`, `admin-current-guests.html`, `admin-customers.html`, `admin-dashboard.html`, `admin-food-form.html`, `admin-foods.html`, `admin-guest-requests.html`, `admin-room-form.html`, `admin-rooms.html`, `admin-service-form.html`, `admin-services.html`, `bill.html`, `booking.html`, `food-menu.html`, `guest-dashboard.html`, `guest-food-order.html`, `guest-orders.html`, `guest-profile.html`, `guest-services.html`, `index.html`, `login.html`, `my-bookings.html`, `profile.html`, `register.html`, `room-detail.html`, and `rooms.html`. Keep these filenames at the root of `templates/`; templates are rendered by their existing names, for example `guest-food-order.html`, while layouts and partials are addressed by relative template names such as `guest/guest_base.html` and `components/guest_sidebar.html`.
 
-The 29 standalone preview filenames in `pages/` are `403.html`, `404.html`, `admin-bills.html`, `admin-booking-detail.html`, `admin-bookings.html`, `admin-customer-form.html`, `admin-customers.html`, `admin-dashboard.html`, `admin-food-form.html`, `admin-foods.html`, `admin-guest-requests.html`, `admin-room-form.html`, `admin-rooms.html`, `admin-service-form.html`, `admin-services.html`, `bill.html`, `booking.html`, `food-menu.html`, `guest-dashboard.html`, `guest-food-order.html`, `guest-orders.html`, `guest-services.html`, `index.html`, `login.html`, `my-bookings.html`, `profile.html`, `register.html`, `room-detail.html`, and `rooms.html`.
+The 30 standalone preview filenames in `pages/` are `403.html`, `404.html`, `admin-bills.html`, `admin-booking-detail.html`, `admin-bookings.html`, `admin-current-guests.html`, `admin-customer-form.html`, `admin-customers.html`, `admin-dashboard.html`, `admin-food-form.html`, `admin-foods.html`, `admin-guest-requests.html`, `admin-room-form.html`, `admin-rooms.html`, `admin-service-form.html`, `admin-services.html`, `bill.html`, `booking.html`, `food-menu.html`, `guest-dashboard.html`, `guest-food-order.html`, `guest-orders.html`, `guest-services.html`, `index.html`, `login.html`, `my-bookings.html`, `profile.html`, `register.html`, `room-detail.html`, and `rooms.html`.
 
 The separate static preview directory also contains `admin-customer-form.html`. There is no corresponding leaf template in `templates/`; the customer-list form link instead targets the namespaced Django admin URL `admin:accounts_user_add_customer`. Do not infer or create a frontend template for it without changing that integration deliberately.
 
@@ -78,6 +78,7 @@ Extend these existing files before adding new ones where their responsibility fi
 | `static/js/animations.js` | Shared animation and page-entry behavior |
 | `static/js/editorial-scroll.js` | Public editorial scroll interaction |
 | `static/js/service-carousel.js` | Public services carousel |
+| `static/js/admin-current-guests.js` | Checked-in guest management list; isolated preview rendering |
 
 The shared base loads `variables.css`, `base.css`, `components.css`, and `forms.css`, then common scripts `main.js`, `auth-preview.js`, `navigation.js`, and `animations.js`. Layout bases add their own shared CSS and guest script. Leaf templates add page-specific files through blocks. Google Fonts are loaded from the external Google Fonts stylesheet in `base.html`; no local font files currently exist.
 
@@ -125,6 +126,16 @@ In Django-rendered pages, the public navbar expects `user.is_authenticated` and 
 
 The `guest_profile` route must accept any authenticated customer, including a registered user without an active stay. Its view can render `profile.html` for a registered user and `guest-profile.html` for an active guest so each uses the appropriate shared layout. Both pages include the same `components/profile_content.html`. The view should supply only the authenticated user's own profile context. `profile_phone` is an optional view context value; this frontend does not assume a user model field for phone.
 
+## Admin physical check-in workflow
+
+The admin bookings list supports searching its booking reference and guest phone columns. The booking detail/list Check In action opens an identity and booking verification step; the static mock requires the arriving guest name and phone to match the selected stay, plus explicit confirmation that the guest identity and reservation details were checked. A production Django implementation must repeat these checks server-side and must only accept staff-authorized transitions for a `CONFIRMED` Booking with the selected `NOT_ARRIVED` Stay.
+
+The static preview calls the existing `RMSAuthPreview.applyAdminBookingTransition(bookingId, "check-in", stayId)` transition API. Its optional Stay identifier scopes the existing transition to one Stay when a Booking has multiple stays. It records `checkInAt`, sets that Stay to `CHECKED_IN`, and preserves account-scoped storage and Active Guest eligibility. These browser checks and mock writes are not Django persistence or an authorization boundary; backend views must validate booking/stay association, status, staff permission, and identity verification before saving.
+
+## Admin checked-in guests
+
+The `admin_current_guests` route renders `admin-current-guests.html` and must be staff-protected. The view must pass `checked_in_stays` containing one entry per Stay record, filtered by `stay_status == "CHECKED_IN"`; never collapse records by guest or include a merely `CONFIRMED` booking. Each entry supplies `guest_name`, `booking_id`, `stay_id`, `room_type`, `room_number`, `check_in_at`, `check_out`, and `guest_count`. Details links carry both `booking` and `stay` identifiers to `admin_booking_detail`, and the detail view must validate that association. An empty filtered result displays the checked-in guest empty state. Static preview reads only the currently selected authenticated preview account's eligible checked-in stays; it does not persist Django data or aggregate other accounts.
+
 ## Login redirects and profile updates
 
 For Django login, honor a safe same-site `next` parameter. If none is supplied, send the user to the public homepage after login. A visitor sent to login from a booking action should return to the original booking URL, including its selected `room` query parameter. Booking views must require authentication and redirect to login with that return URL when needed.
@@ -156,6 +167,7 @@ Create these named URL patterns, or adapt the template tags to the backend's exi
 | Admin food list / form | `admin_food_list`, `admin_food_form` |
 | Admin service list / form | `admin_service_list`, `admin_service_form` |
 | Admin booking list / details | `admin_booking_list`, `admin_booking_detail` |
+| Admin checked-in guests | `admin_current_guests` |
 | Admin bills / customers | `admin_bill_list`, `admin_customer_list` |
 | Add customer (Django admin) | `admin:accounts_user_add_customer` (namespaced Django admin route) |
 | Guest dashboard | `guest_dashboard` |

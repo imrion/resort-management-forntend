@@ -107,7 +107,10 @@
       if (action === 'check-out' && currentStay === 'CHECKED_IN') return [currentBooking, 'CHECKED_OUT'];
       return null;
     };
-    const persist = (id, action) => window.RMSAuthPreview?.applyAdminBookingTransition?.(id, action === 'approve' ? 'confirm' : action);
+    const persist = (id, action, stayId) => window.RMSAuthPreview?.applyAdminBookingTransition?.(id, action === 'approve' ? 'confirm' : action, stayId);
+    const panel = bookingAdmin.querySelector('[data-checkin-panel]');
+    let pendingCheckIn = null;
+    const normalizePhone = value => String(value || '').replace(/\D/g, '').replace(/^880/, '0');
     const syncRow = row => {
       const bookingStatus = row.dataset.bookingStatus, stayStatus = row.dataset.stayStatus;
       row.cells[4].innerHTML = `<span class="badge ${badgeClass(bookingStatus)}">${label(bookingStatus)}</span>`;
@@ -119,48 +122,105 @@
           : action === 'check-out' ? stayStatus !== 'CHECKED_IN' : false;
       });
     };
-    bookingAdmin.querySelectorAll('[data-booking-row]').forEach(row => {
-      const stored = window.RMSAuthPreview?.getBooking?.(row.dataset.bookingId);
+    const detail = bookingAdmin.matches('[data-booking-detail]');
+    if (detail) {
+      const params = new URLSearchParams(location.search);
+      const id = params.get('booking') || bookingAdmin.querySelector('[data-booking-id]')?.textContent.trim();
+      const stayId = params.get('stay') || id;
+      const stored = window.RMSAuthPreview?.getBooking?.(id, stayId);
+      if (stored) {
+        bookingAdmin.dataset.bookingStatus = stored.bookingStatus;
+        bookingAdmin.dataset.stayStatus = stored.stayStatus;
+        const setText = (selector, value) => { const node=bookingAdmin.querySelector(selector); if(node && value) node.textContent=value; };
+        setText('[data-booking-id]',stored.bookingId); setText('[data-booking-guest]',stored.guestName);
+        setText('[data-booking-phone]',stored.guestPhone); setText('[data-stay-id]',stored.stayRecord.id);
+        setText('[data-booking-room]',[stored.roomType,stored.room||stored.roomNumber].filter(Boolean).join(' (')+(stored.roomType&&stored.room?')':'')||'Room not specified');
+        setText('[data-booking-dates]',`${stored.checkIn||'—'} – ${stored.checkOut||'—'}`);
+        setText('[data-booking-guests]',stored.guestCount);
+        setText('[data-check-in-at]',stored.checkInAt ? new Intl.DateTimeFormat(undefined,{dateStyle:'medium',timeStyle:'short'}).format(new Date(stored.checkInAt)) : 'Not checked in');
+        setText('[data-check-out-at]',stored.checkOutAt ? new Intl.DateTimeFormat(undefined,{dateStyle:'medium',timeStyle:'short'}).format(new Date(stored.checkOutAt)) : 'Not checked out');
+        const b=bookingAdmin.querySelector('[data-booking-status]'), st=bookingAdmin.querySelector('[data-stay-status]');
+        if(b){b.textContent=label(stored.bookingStatus);b.className=`badge ${badgeClass(stored.bookingStatus)}`;}
+        if(st){st.textContent=label(stored.stayStatus);st.className=`badge ${badgeClass(stored.stayStatus)}`;}
+      }
+      bookingAdmin.querySelectorAll('[data-booking-action]').forEach(control=>{
+        const action=control.dataset.bookingAction, bookingStatus=bookingAdmin.dataset.bookingStatus, stayStatus=bookingAdmin.dataset.stayStatus;
+        control.hidden=action==='approve'||action==='reject'?bookingStatus!=='PENDING':action==='check-in'?!(bookingStatus==='CONFIRMED'&&stayStatus==='NOT_ARRIVED'):action==='check-out'?stayStatus!=='CHECKED_IN':false;
+      });
+    }
+    const rows = bookingAdmin.querySelectorAll('[data-booking-row]');
+    rows.forEach(row => {
+      const stored = window.RMSAuthPreview?.getBooking?.(row.dataset.bookingId, row.dataset.stayId);
       if (stored) {
         row.dataset.bookingStatus = stored.bookingStatus || row.dataset.bookingStatus;
         row.dataset.stayStatus = stored.stayStatus || row.dataset.stayStatus;
         if (stored.guestName) row.cells[1].textContent = stored.guestName;
+        if (stored.guestPhone && row.cells[7]) { row.dataset.guestPhone = stored.guestPhone; row.cells[7].textContent = stored.guestPhone; }
       }
       syncRow(row);
     });
+    const refreshDetail = (next, action) => {
+      bookingAdmin.dataset.bookingStatus = next[0]; bookingAdmin.dataset.stayStatus = next[1];
+      const b = bookingAdmin.querySelector('[data-booking-status]'), s = bookingAdmin.querySelector('[data-stay-status]');
+      if (b) { b.textContent = label(next[0]); b.className = `badge ${badgeClass(next[0])}`; }
+      if (s) { s.textContent = label(next[1]); s.className = `badge ${badgeClass(next[1])}`; }
+      bookingAdmin.querySelectorAll('[data-booking-action]').forEach(control => {
+        const a = control.dataset.bookingAction;
+        control.hidden = a === 'approve' || a === 'reject' ? next[0] !== 'PENDING' : a === 'check-in' ? !(next[0] === 'CONFIRMED' && next[1] === 'NOT_ARRIVED') : a === 'check-out' ? next[1] !== 'CHECKED_IN' : false;
+      });
+      const timestamp = action === 'check-in' ? bookingAdmin.querySelector('[data-check-in-at]') : action === 'check-out' ? bookingAdmin.querySelector('[data-check-out-at]') : null;
+      if (timestamp) timestamp.textContent = new Intl.DateTimeFormat(undefined, { dateStyle:'medium', timeStyle:'short' }).format(new Date());
+    };
+    const completeTransition = (target, id, stayId, action, next) => {
+      const saved = persist(id, action, stayId);
+      if (window.RMSAuthPreview?.getState?.().isAuthenticated && !saved) return false;
+      if (target.row) { target.row.dataset.bookingStatus = next[0]; target.row.dataset.stayStatus = next[1]; syncRow(target.row); }
+      if (target.detail) refreshDetail(next, action);
+      const feedback = saved ? `Preview updated: booking #${id} is ${label(next[0])}; stay is ${label(next[1])}.` : `UI preview updated only. No matching signed-in guest account was available to sync #${id}.`;
+      window.RMS?.toast(feedback, saved ? 'success' : 'info');
+      return true;
+    };
     bookingAdmin.addEventListener('click', event => {
+      const cancel = event.target.closest('[data-checkin-cancel]');
+      if (cancel && panel) { panel.hidden = true; panel.querySelector('form')?.reset(); pendingCheckIn = null; return; }
       const button = event.target.closest('[data-booking-action]');
       if (!button) return;
       const row = button.closest('[data-booking-row]');
       const detail = bookingAdmin.matches('[data-booking-detail]');
       const id = row?.dataset.bookingId || bookingAdmin.querySelector('[data-booking-id]')?.textContent.trim();
+      const stayId = row?.dataset.stayId || new URLSearchParams(location.search).get('stay') || id;
       const currentBooking = row?.dataset.bookingStatus || bookingAdmin.dataset.bookingStatus;
       const currentStay = row?.dataset.stayStatus || bookingAdmin.dataset.stayStatus;
       const action = button.dataset.bookingAction;
       const next = transition(id, action, currentBooking, currentStay);
       if (!next) { window.RMS?.toast('This booking or stay transition is not available.', 'error'); return; }
-      const words = { approve:'approve this booking', reject:'reject this booking', 'check-in':'check in this guest', 'check-out':'check out this guest' };
+      if (action === 'check-in') {
+        if (!panel) { window.RMS?.toast('Guest verification is unavailable for this record.', 'error'); return; }
+        pendingCheckIn = { row, detail, id, stayId, name:row?.cells[1]?.textContent.trim() || window.RMSAuthPreview?.getBooking?.(id,stayId)?.guestName || bookingAdmin.querySelector('[data-booking-guest]')?.textContent.trim(), phone:row?.dataset.guestPhone || window.RMSAuthPreview?.getBooking?.(id,stayId)?.guestPhone || '' };
+        const message = panel.querySelector('[data-checkin-booking]');
+        if (message) message.textContent = `Booking #${id} · ${pendingCheckIn.name || 'Guest'} · ${row?.cells[2]?.textContent || bookingAdmin.querySelector('[data-booking-room]')?.textContent || ''} · ${row?.cells[3]?.textContent || bookingAdmin.querySelector('[data-booking-dates]')?.textContent || ''}`;
+        panel.hidden = false; panel.querySelector('[data-checkin-error]').hidden = true; panel.scrollIntoView({behavior:'smooth',block:'center'}); panel.querySelector('input[name="guest_name"]')?.focus(); return;
+      }
+      const words = { approve:'approve this booking', reject:'reject this booking', 'check-out':'check out this guest' };
       if (!window.confirm(`Confirm: ${words[action]} #${id}?`)) return;
-      const savedToGuestPreview = persist(id, action);
-      if (row) {
-        row.dataset.bookingStatus = next[0]; row.dataset.stayStatus = next[1]; syncRow(row);
-      }
-      if (detail) {
-        bookingAdmin.dataset.bookingStatus = next[0]; bookingAdmin.dataset.stayStatus = next[1];
-        const b = bookingAdmin.querySelector('[data-booking-status]'), s = bookingAdmin.querySelector('[data-stay-status]');
-        if (b) { b.textContent = label(next[0]); b.className = `badge ${badgeClass(next[0])}`; }
-        if (s) { s.textContent = label(next[1]); s.className = `badge ${badgeClass(next[1])}`; }
-        bookingAdmin.querySelectorAll('[data-booking-action]').forEach(control => {
-          const a = control.dataset.bookingAction;
-          control.hidden = a === 'approve' || a === 'reject' ? next[0] !== 'PENDING' : a === 'check-in' ? !(next[0] === 'CONFIRMED' && next[1] === 'NOT_ARRIVED') : a === 'check-out' ? next[1] !== 'CHECKED_IN' : false;
-        });
-        const timestamp = action === 'check-in' ? bookingAdmin.querySelector('[data-check-in-at]') : action === 'check-out' ? bookingAdmin.querySelector('[data-check-out-at]') : null;
-        if (timestamp) timestamp.textContent = new Intl.DateTimeFormat(undefined, { dateStyle:'medium', timeStyle:'short' }).format(new Date());
-      }
-      const feedback = savedToGuestPreview
-        ? `Preview updated: booking #${id} is ${label(next[0])}; stay is ${label(next[1])}.`
-        : `UI preview updated only. No matching signed-in guest account was available to sync #${id}.`;
-      window.RMS?.toast(feedback, savedToGuestPreview ? 'success' : 'info');
+      completeTransition({row,detail},id,stayId,action,next);
+    });
+    if (panel) panel.querySelector('[data-checkin-form]')?.addEventListener('submit',event=>{
+      event.preventDefault();
+      const form=event.currentTarget, error=panel.querySelector('[data-checkin-error]');
+      const fail=message=>{error.textContent=message;error.hidden=false;};
+      if (!pendingCheckIn) return fail('Select a confirmed, not-arrived booking first.');
+      const {row,detail,id,stayId,name,phone}=pendingCheckIn;
+      const bookingStatus=row?.dataset.bookingStatus||bookingAdmin.dataset.bookingStatus;
+      const stayStatus=row?.dataset.stayStatus||bookingAdmin.dataset.stayStatus;
+      if (bookingStatus!=='CONFIRMED'||stayStatus!=='NOT_ARRIVED') return fail('This booking or stay is no longer eligible for check-in.');
+      const submittedName=form.elements.guest_name.value.trim();
+      if (!name || submittedName.toLocaleLowerCase()!==name.toLocaleLowerCase() || !phone || normalizePhone(form.elements.guest_phone.value)!==normalizePhone(phone)) return fail('The arriving guest name and phone must match the reservation.');
+      if (!form.elements.identity_verified.checked || !form.elements.booking_verified.checked) return fail('Confirm both identity and booking verification before check-in.');
+      const next=transition(id,'check-in',bookingStatus,stayStatus);
+      if (!next || !completeTransition({row,detail},id,stayId,'check-in',next)) return fail('Check-in could not be saved. Refresh and verify the stay status.');
+      if (detail) { const timestamp=bookingAdmin.querySelector('[data-check-in-at]'); if(timestamp) timestamp.textContent=new Intl.DateTimeFormat(undefined,{dateStyle:'medium',timeStyle:'short'}).format(new Date()); }
+      panel.hidden=true; form.reset(); error.hidden=true; pendingCheckIn=null;
     });
   }
 
@@ -293,12 +353,21 @@
     };
     const requested = new URLSearchParams(location.search).get('booking') || '1042';
     const id = requested in records ? requested : '1042';
-    const previewRecord = window.RMSAuthPreview?.getBooking?.(id);
-    const record = { ...records[id], ...(previewRecord ? { guest:previewRecord.guestName || records[id].guest, status:previewRecord.bookingStatus, stay:previewRecord.stayStatus, checkInAt:previewRecord.checkInAt, checkOutAt:previewRecord.checkOutAt } : {}) };
+    const requestedStay = new URLSearchParams(location.search).get('stay') || '';
+    const previewRecord = window.RMSAuthPreview?.getBooking?.(id, requestedStay || undefined);
+    if (requestedStay && window.RMSAuthPreview?.getState?.().isAuthenticated && !previewRecord) {
+      window.RMS?.toast('The requested stay does not match this booking.', 'error');
+      return;
+    }
+    const stayId = previewRecord?.stayRecord?.id || requestedStay || id;
+    const fallback = records[id] || records['1042'];
+    const previewRoom = previewRecord ? `${previewRecord.roomType || 'Room'} (${previewRecord.room || previewRecord.roomNumber || '—'})` : '';
+    const record = { ...fallback, ...(previewRecord ? { guest:previewRecord.guestName || fallback.guest, room:previewRoom, guests:String(previewRecord.guestCount || fallback.guests), status:previewRecord.bookingStatus, stay:previewRecord.stayStatus, checkInAt:previewRecord.checkInAt, checkOutAt:previewRecord.checkOutAt } : {}) };
     bookingDetail.dataset.bookingStatus = record.status;
     bookingDetail.dataset.stayStatus = record.stay;
     const put = (selector, value) => bookingDetail.querySelectorAll(selector).forEach(el => { el.textContent = value; });
     put('[data-booking-id]', id);
+    put('[data-stay-id]', stayId);
     put('[data-booking-guest]', record.guest);
     put('[data-booking-room]', record.room);
     put('[data-booking-dates]', record.dates);

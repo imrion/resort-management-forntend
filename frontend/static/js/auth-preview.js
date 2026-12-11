@@ -17,18 +17,18 @@
     const rawStay = String(record.stayRecord?.status || record.stayStatus || 'NOT_ARRIVED').trim().toUpperCase().replace(/[\s-]+/g, '_');
     const stayStatus = ['UPCOMING', 'NOT_STARTED', 'NOT_ARRIVED'].includes(rawStay) ? 'NOT_ARRIVED' : rawStay;
     const bookingRecord = { ...(record.bookingRecord || {}), id:String(record.bookingRecord?.id || record.bookingId || record.id), status:bookingStatus };
-    const stayRecord = { ...(record.stayRecord || {}), status:stayStatus, checkInAt:record.stayRecord?.checkInAt || record.checkInAt || null, checkOutAt:record.stayRecord?.checkOutAt || record.checkOutAt || null, eligible:record.stayRecord?.eligible ?? record.eligible };
+    const stayRecord = { ...(record.stayRecord || {}), id:String(record.stayRecord?.id || record.stayId || bookingRecord.id), status:stayStatus, checkInAt:record.stayRecord?.checkInAt || record.checkInAt || null, checkOutAt:record.stayRecord?.checkOutAt || record.checkOutAt || null, eligible:record.stayRecord?.eligible ?? record.eligible };
     return { ...record, bookingRecord, stayRecord, bookingId:bookingRecord.id, bookingStatus:bookingRecord.status, stayStatus:stayRecord.status, checkInAt:stayRecord.checkInAt || null, checkOutAt:stayRecord.checkOutAt || null, eligible:stayRecord.eligible };
   };
   const previewBookings = (user, activeGuest = false) => {
     const guestName = user?.fullName || user?.username || 'Demo Guest';
     const booking = (data) => ({ guestName, guestCount:2, ...data });
-    const confirmed = booking({ id:'1042', bookingId:'1042', bookingStatus:'CONFIRMED', stayStatus:activeGuest?'CHECKED_IN':'NOT_ARRIVED', checkInAt:activeGuest?'2026-12-10T09:00:00+06:00':null, room:'204', roomType:'Deluxe Sea View', checkIn:activeGuest?'2026-12-10':'2027-01-10', checkOut:activeGuest?'2026-12-12':'2027-01-12', totalAmount:8800 });
-    const pending = booking({ id:'1051', bookingId:'1051', bookingStatus:'PENDING', stayStatus:'NOT_ARRIVED', room:'112', roomType:'Garden Double', checkIn:'2026-12-20', checkOut:'2026-12-22', totalAmount:6900 });
-    const rejected = booking({ id:'0987', bookingId:'0987', bookingStatus:'REJECTED', stayStatus:'NOT_ARRIVED', room:'101', roomType:'Garden Single', checkIn:'2026-11-15', checkOut:'2026-11-16', guestCount:1, totalAmount:2500 });
-    const cancelled = booking({ id:'0972', bookingId:'0972', bookingStatus:'CANCELLED', stayStatus:'NOT_ARRIVED', room:'114', roomType:'Garden Double', checkIn:'2026-10-10', checkOut:'2026-10-12', totalAmount:6900 });
+    const confirmed = booking({ id:'1042', bookingId:'1042', bookingStatus:'CONFIRMED', stayStatus:activeGuest?'CHECKED_IN':'NOT_ARRIVED', checkInAt:activeGuest?'2026-12-10T09:00:00+06:00':null, room:'204', roomType:'Deluxe Sea View', checkIn:activeGuest?'2026-12-10':'2027-01-10', checkOut:activeGuest?'2026-12-12':'2027-01-12', totalAmount:8800, guestPhone:'01700001042' });
+    const pending = booking({ id:'1051', bookingId:'1051', bookingStatus:'PENDING', stayStatus:'NOT_ARRIVED', room:'112', roomType:'Garden Double', checkIn:'2026-12-20', checkOut:'2026-12-22', totalAmount:6900, guestPhone:'01700001051' });
+    const rejected = booking({ id:'0987', bookingId:'0987', bookingStatus:'REJECTED', stayStatus:'NOT_ARRIVED', room:'101', roomType:'Garden Single', checkIn:'2026-11-15', checkOut:'2026-11-16', guestCount:1, totalAmount:2500, guestPhone:'01700000987' });
+    const cancelled = booking({ id:'0972', bookingId:'0972', bookingStatus:'CANCELLED', stayStatus:'NOT_ARRIVED', room:'114', roomType:'Garden Double', checkIn:'2026-10-10', checkOut:'2026-10-12', totalAmount:6900, guestPhone:'01700000972' });
     if (!activeGuest) return [confirmed, pending, rejected, cancelled];
-    const completed = booking({ id:'1018', bookingId:'1018', bookingStatus:'CONFIRMED', stayStatus:'CHECKED_OUT', checkInAt:'2026-11-02T14:00:00+06:00', checkOutAt:'2026-11-04T11:00:00+06:00', room:'112', roomType:'Garden Double', checkIn:'2026-11-02', checkOut:'2026-11-04', totalAmount:6900 });
+    const completed = booking({ id:'1018', bookingId:'1018', bookingStatus:'CONFIRMED', stayStatus:'CHECKED_OUT', checkInAt:'2026-11-02T14:00:00+06:00', checkOutAt:'2026-11-04T11:00:00+06:00', room:'112', roomType:'Garden Double', checkIn:'2026-11-02', checkOut:'2026-11-04', totalAmount:6900, guestPhone:'01700001018' });
     return [confirmed, pending, rejected, cancelled, completed];
   };
   const readSession = () => read(sessionStorage, SESSION_KEY, null);
@@ -120,12 +120,25 @@
   window.RMSAuthPreview = {
     getState:state,
     hasActiveStay:() => state().hasActiveStay,
-    getBooking(bookingId) {
+    getBooking(bookingId, stayId) {
       const current = state();
-      return current.stays.find(stay => String(stay.bookingId || stay.id) === String(bookingId)) || null;
+      return current.stays.find(stay => String(stay.bookingId || stay.id) === String(bookingId) && (!stayId || String(stay.stayRecord.id) === String(stayId))) || null;
+    },
+    getAdminCheckedInStays() {
+      const current = state();
+      if (!current.isAuthenticated || !current.user) return [];
+      return current.stays
+        .filter(stay => stay.stayRecord.status === 'CHECKED_IN' && stay.stayRecord.eligible !== false)
+        .map(stay => ({
+          guestName:current.user.fullName || current.user.username || 'Guest',
+          bookingId:String(stay.bookingRecord.id), stayId:String(stay.stayRecord.id),
+          room:[stay.roomType, stay.room || stay.roomNumber].filter(Boolean).join(' · ') || 'Room not specified',
+          checkInAt:stay.stayRecord.checkInAt, checkOut:stay.checkOut || '',
+          guestCount:stay.guestCount || ''
+        }));
     },
     updateProfile(changes) { const current=state(); if(!current.isAuthenticated)return false; const user={...current.user,...changes}; return write(sessionStorage,SESSION_KEY,{...readSession(),user}); },
-    applyAdminBookingTransition(bookingId, transition) {
+    applyAdminBookingTransition(bookingId, transition, stayId) {
       const current = state();
       if (!current.isAuthenticated || !current.user) return false;
       const all = read(localStorage, STAYS_KEY, {});
@@ -134,7 +147,7 @@
       let changed = false;
       all[key] = all[key].map(raw => {
           const stay = normalizeBooking(raw);
-          if (String(stay.bookingRecord.id) !== String(bookingId)) return stay;
+          if (String(stay.bookingRecord.id) !== String(bookingId) || (stayId && String(stay.stayRecord.id) !== String(stayId))) return stay;
           const next = { ...stay, bookingRecord:{ ...stay.bookingRecord }, stayRecord:{ ...stay.stayRecord } };
           if (transition === 'confirm' && next.bookingRecord.status === 'PENDING') next.bookingRecord.status = 'CONFIRMED';
           else if (transition === 'reject' && next.bookingRecord.status === 'PENDING') next.bookingRecord.status = 'REJECTED';

@@ -34,3 +34,5 @@ th{background:#f2efe7;color:#68736c}tbody tr{transition:background-color .18s ea
 .empty-state{border-color:#d8c8a4;background:linear-gradient(145deg,#f8f6f0,#f1eee5)}
 
 @media(prefers-reduced-motion:reduce){.room-card,.room-card img{transition:none!important}.room-card:hover{transform:none!important}.room-card:hover img{transform:none!important}}
+
+.checkin-verification{margin-top:var(--sp-5);padding:clamp(1rem,3vw,1.5rem)}.checkin-verification__confirm{display:flex;align-items:flex-start;gap:.65rem;margin-top:1rem;line-height:1.5}.checkin-verification__confirm input{flex:0 0 auto;margin-top:.25rem;accent-color:var(--sea)}.checkin-verification [data-checkin-error]{margin-top:.8rem}
