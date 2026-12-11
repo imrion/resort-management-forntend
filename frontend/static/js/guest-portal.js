@@ -8,14 +8,23 @@
     return String(user?.username || user?.email || 'demo-guest').trim().toLowerCase();
   })();
   const readStore = () => { try { return JSON.parse(localStorage.getItem(STORE_KEY) || '{}'); } catch { return {}; } };
+  const requestedStayId = new URLSearchParams(location.search).get('stay');
   const read = collection => {
     const store = readStore();
-    return Array.isArray(store[accountId]?.[collection]) ? store[accountId][collection] : [];
+    const rows = Array.isArray(store[accountId]?.[collection]) ? store[accountId][collection] : [];
+    const stayId = String(activeStay?.stayRecord?.id || '');
+    const eligibleCount = window.RMSAuthPreview?.getState?.().activeStays?.length || 0;
+    return rows.filter(row => row.stayId ? String(row.stayId) === stayId : eligibleCount === 1 && Boolean(stayId));
   };
   const write = (collection, value) => {
+    const current = window.RMSAuthPreview?.getActiveStay?.(requestedStayId);
+    if (!current || !activeStay || String(current.stayRecord.id) !== String(activeStay.stayRecord.id)) return false;
     try {
       const store = readStore();
-      store[accountId] = { ...(store[accountId] || {}), [collection]: value };
+      const account = store[accountId] || {};
+      const stayId = String(activeStay.stayRecord.id);
+      const existing = Array.isArray(account[collection]) ? account[collection] : [];
+      store[accountId] = { ...account, [collection]: [...value, ...existing.filter(row => String(row.stayId || '') !== stayId)] };
       localStorage.setItem(STORE_KEY, JSON.stringify(store));
       return true;
     } catch { return false; }
@@ -39,7 +48,28 @@
     const date = new Date(`${value}T00:00:00`);
     return Number.isNaN(date.getTime()) ? 'Date not recorded' : date.toLocaleDateString(undefined, { day:'2-digit', month:'short', year:'numeric' });
   };
-  const activeStay = previewState.activeStays?.[0];
+  const activeStay = window.RMSAuthPreview?.getActiveStay?.(requestedStayId);
+  const canSubmitGuestRequest = () => Boolean(activeStay && window.RMSAuthPreview?.canUseGuestPortal?.(activeStay.stayRecord.id));
+  if (activeStay) document.querySelectorAll('a[href]').forEach(link => {
+    try {
+      const target = new URL(link.href, location.href);
+      if (target.origin === location.origin && ['guest-dashboard.html','guest-food-order.html','guest-services.html','guest-orders.html','bill.html'].includes(target.pathname.split('/').pop().toLowerCase())) {
+        target.searchParams.set('stay', String(activeStay.stayRecord.id)); link.href = target.href;
+      }
+    } catch {}
+  });
+  const stayPicker = $('[data-active-stays]');
+  if (stayPicker && (previewState.activeStays || []).length > 1) {
+    stayPicker.hidden = false;
+    stayPicker.replaceChildren();
+    const label = document.createElement('strong'); label.textContent = 'Your active stays'; stayPicker.append(label);
+    previewState.activeStays.forEach(stay => {
+      const link = document.createElement('a'); link.className = 'btn btn--ghost btn--sm';
+      link.href = `guest-dashboard.html?stay=${encodeURIComponent(stay.stayRecord.id)}`;
+      link.textContent = `Booking #${stay.bookingId || stay.id} · Stay #${stay.stayRecord.id}${String(stay.stayRecord.id) === String(activeStay?.stayRecord.id) ? ' · Current' : ''}`;
+      stayPicker.append(link);
+    });
+  }
   const BOOKING = activeStay ? {
     id:String(activeStay.bookingId || activeStay.id || '—'),
     room:activeStay.roomType || activeStay.roomName || 'Room',
@@ -50,9 +80,12 @@
     guests:Number(activeStay.guestCount || activeStay.guests || 1),
     total:Number(activeStay.totalAmount ?? activeStay.total ?? 0)
   } : null;
-  const FOLIO = { total:BOOKING?.total || 0, paid:0, balance:BOOKING?.total || 0 };
+  const baseCharge = BOOKING?.total || 0;
   const ordersNow = () => read('orders');
   const servicesNow = () => read('services');
+  const activeCharges = () => [...ordersNow(), ...servicesNow()];
+  const billableCharges = () => activeCharges().filter(row => ['APPROVED','CONFIRMED','COMPLETED','DELIVERED','PROCESSED'].includes(String(row.status || '').toUpperCase()));
+  const folioTotal = () => baseCharge + billableCharges().reduce((sum, row) => sum + Number(row.total || 0), 0);
 
   // Booking history uses the same account-scoped stay records as the access preview.
   const bookingList = $('[data-booking-list]');
@@ -82,7 +115,7 @@
       const actions=document.createElement('div'); actions.className='actions';
       const bookingId=String(stay.bookingId || stay.id || '');
       if (stay.stayStatus === 'CHECKED_IN' && previewState.hasActiveStay) {
-        const bill=document.createElement('a'); bill.className='btn btn--ghost btn--sm'; bill.href=`bill.html?booking=${encodeURIComponent(bookingId)}`; bill.textContent='View bill'; actions.append(bill);
+        const bill=document.createElement('a'); bill.className='btn btn--ghost btn--sm'; bill.href=`bill.html?booking=${encodeURIComponent(bookingId)}&stay=${encodeURIComponent(stay.stayRecord.id)}`; bill.textContent='View bill'; actions.append(bill);
       }
       if (['PENDING','CONFIRMED'].includes(statusKey)) {
         const cancel=document.createElement('button'); cancel.type='button'; cancel.className='btn btn--ghost btn--sm'; cancel.dataset.modalOpen='cancel-modal'; cancel.dataset.recordId=bookingId; cancel.dataset.action='request-cancellation'; cancel.dataset.confirmText=`Request cancellation of booking #${bookingId}?`; cancel.textContent='Request cancellation'; actions.append(cancel);
@@ -93,16 +126,24 @@
   }
   const billId = BOOKING && $('[data-bill-booking-id]');
   if (billId) {
+    const total = folioTotal();
     $$('[data-bill-booking-id]').forEach(node => { node.textContent = BOOKING.id; });
+    $$('[data-bill-stay-id]').forEach(node => { node.textContent = String(activeStay.stayRecord.id); });
     $('[data-folio-room]') && ($('[data-folio-room]').textContent = `${BOOKING.room} (${BOOKING.roomNumber})`);
     $('[data-folio-checkin]') && ($('[data-folio-checkin]').textContent = BOOKING.checkIn);
     $('[data-folio-checkout]') && ($('[data-folio-checkout]').textContent = BOOKING.checkOut);
     $('[data-folio-guests]') && ($('[data-folio-guests]').textContent = String(BOOKING.guests));
-    $('[data-folio-total]') && ($('[data-folio-total]').textContent = Number(FOLIO.total).toLocaleString('en-BD'));
-    $('[data-folio-total-summary]') && ($('[data-folio-total-summary]').textContent = money(FOLIO.total));
-    $('[data-folio-paid]') && ($('[data-folio-paid]').textContent = money(FOLIO.paid));
-    $('[data-folio-balance]') && ($('[data-folio-balance]').textContent = money(FOLIO.balance));
-    const requests = [...ordersNow(), ...servicesNow()];
+    $('[data-folio-total]') && ($('[data-folio-total]').textContent = Number(total).toLocaleString('en-BD'));
+    $('[data-folio-total-summary]') && ($('[data-folio-total-summary]').textContent = money(total));
+    $('[data-folio-paid]') && ($('[data-folio-paid]').textContent = money(0));
+    $('[data-folio-balance]') && ($('[data-folio-balance]').textContent = money(total));
+    const folioBody = $('[data-folio-items]');
+    if (folioBody) {
+      folioBody.replaceChildren();
+      const lines = [{name:`${BOOKING.room} (room charge)`, quantity:1, amount:baseCharge}, ...billableCharges().map(row => ({name:row.type === 'Food' ? row.items.map(item => `${item.name} × ${item.quantity}`).join(', ') : row.name, quantity:row.type === 'Food' ? row.items.reduce((sum,item) => sum + item.quantity,0) : row.quantity, amount:Number(row.total || 0)}))];
+      lines.forEach(line => { const row=document.createElement('tr'); [line.name,line.quantity,Number(line.amount / Math.max(1,line.quantity)).toLocaleString('en-BD'),Number(line.amount).toLocaleString('en-BD')].forEach((value,index)=>{const cell=document.createElement(index?'td':'td');cell.className=index?'num':'';cell.textContent=String(value);row.append(cell);}); folioBody.append(row); });
+    }
+    const requests = activeCharges();
     const list = $('[data-pending-requests-list]'), empty = $('[data-pending-requests-empty]');
     if (list && empty) {
       list.replaceChildren();
@@ -120,12 +161,16 @@
 
   const dashboardStats = $$('.guest-stats .guest-stat');
   if (BOOKING && dashboardStats.length >= 4) {
+    $('[data-guest-name]') && ($('[data-guest-name]').textContent = `${previewState.user?.fullName || 'Guest'}.`);
+    $('[data-guest-booking-id]') && ($('[data-guest-booking-id]').textContent = BOOKING.id);
+    $('[data-guest-stay-id]') && ($('[data-guest-stay-id]').textContent = String(activeStay.stayRecord.id));
     const latestOrder = ordersNow()[0], services = servicesNow();
+    const total = folioTotal();
     const values = [
       ['Checked in', `Room ${BOOKING.roomNumber}`],
-      [money(FOLIO.total), 'View current folio'],
+      [money(total), 'View current folio'],
       [latestOrder?.items?.map(item => item.name).join(', ') || 'No recent orders', latestOrder ? money(latestOrder.total) : 'Place your first order'],
-      [`${services.length} Pending`, services.length ? 'Preview requests' : 'No pending requests']
+      [`${services.filter(request => String(request.status).toUpperCase() === 'PENDING').length} Pending`, services.length ? 'View service requests' : 'No pending requests']
     ];
     dashboardStats.forEach((card, index) => {
       const value = $('.stat__value', card), note = $('.stat__note', card);
@@ -187,6 +232,7 @@
       else add.addEventListener('click', event => {
         event.preventDefault();
         event.stopPropagation();
+        if (!canSubmitGuestRequest()) { window.RMS?.toast?.('An active checked-in stay is required.','info'); return; }
         const image = $('img', card);
         const item = basket.get(name) || { name, price, quantity: 0, image: image?.src || '', alt: image?.alt || name };
         item.quantity = Math.min(99, item.quantity + Math.max(1, Math.min(20, Number(quantity.value || 1))));
@@ -266,9 +312,10 @@
     $('[data-policy-agree]',foodPortal).addEventListener('change',renderCart);
     $('[data-place-order]',foodPortal).addEventListener('click',()=>{
       const items=[...basket.values()].map(x=>({...x}));
+      if(!canSubmitGuestRequest()) { $('[data-cart-feedback]',foodPortal).textContent='An active checked-in stay is required. The order was not saved.'; return; }
       if(!items.length||!$('[data-policy-agree]',foodPortal).checked)return;
       const total=items.reduce((sum,item)=>sum+item.price*item.quantity,0);
-      const order={id:`PREVIEW-${Date.now()}`,date:new Date().toISOString(),items,total,status:'Pending',type:'Food'};
+      const order={id:`PREVIEW-${Date.now()}`,date:new Date().toISOString(),stayId:String(activeStay.stayRecord.id),bookingId:String(activeStay.bookingId || activeStay.id),items,total,status:'Pending',type:'Food'};
       if(!write('orders',[order,...ordersNow()])){$('[data-cart-feedback]',foodPortal).textContent='Could not save the browser preview. The order was not sent.';return;}
       basket.clear();$('[data-policy-agree]',foodPortal).checked=false;renderCart();
       $('[data-cart-feedback]',foodPortal).textContent='Preview only: this order is saved in this browser and has not been sent to resort staff.';
@@ -281,6 +328,7 @@
   const serviceForm = $('[data-service-form]'), servicePanel = $('#service-request-form');
   let selectedService = null;
   document.querySelectorAll('[data-request-service]').forEach(button => button.addEventListener('click', () => {
+    if (!canSubmitGuestRequest()) { window.RMS?.toast?.('An active checked-in stay is required.','info'); return; }
     const card = button.closest('[data-service]'); selectedService = { name: card.dataset.service, price: Number(card.dataset.price), unit: card.dataset.unit };
     servicePanel.hidden = false; serviceForm.elements.service.value = selectedService.name;
     $('[data-service-total]').textContent = money(selectedService.price * Number(serviceForm.elements.quantity.value || 1));
@@ -290,9 +338,9 @@
     serviceForm.elements.quantity.addEventListener('input', () => { if (selectedService) $('[data-service-total]').textContent = money(selectedService.price * Number(serviceForm.elements.quantity.value || 1)); });
     $('[data-close-service]').addEventListener('click', () => { servicePanel.hidden = true; selectedService = null; });
     serviceForm.addEventListener('submit', event => {
-      event.preventDefault(); if (!selectedService || !serviceForm.reportValidity()) return;
+      event.preventDefault(); if (!canSubmitGuestRequest() || !selectedService || !serviceForm.reportValidity()) return;
       const values = new FormData(serviceForm);
-      const request = { id: `SERVICE-${Date.now()}`, date: new Date().toISOString(), type: 'Service', name: selectedService.name, quantity: Number(values.get('quantity')), total: selectedService.price * Number(values.get('quantity')), preferredDate: values.get('date'), preferredTime: values.get('time'), instructions: values.get('instructions'), status: 'Pending' };
+      const request = { id: `SERVICE-${Date.now()}`, date: new Date().toISOString(), stayId:String(activeStay.stayRecord.id), bookingId:String(activeStay.bookingId || activeStay.id), type: 'Service', name: selectedService.name, quantity: Number(values.get('quantity')), total: selectedService.price * Number(values.get('quantity')), preferredDate: values.get('date'), preferredTime: values.get('time'), instructions: values.get('instructions'), status: 'Pending' };
       if (!write('services', [request, ...servicesNow()])) { window.RMS?.toast?.('This browser could not save the preview. No request was sent.', 'info'); return; }
       serviceForm.reset(); servicePanel.hidden = true; selectedService = null; renderServiceHistory(); window.RMS?.toast?.('Preview saved in this browser only. It was not sent to resort staff.', 'info');
     });
@@ -305,7 +353,7 @@
       const card = document.createElement('article'); card.className = 'request-card';
       const meta = document.createElement('div'); meta.className='request-card__meta';
       const title=document.createElement('strong'); title.textContent=x.name;
-      const badge=document.createElement('span'); badge.className='badge badge--pending'; badge.textContent='Preview · Pending'; meta.append(title,badge);
+      const badge=document.createElement('span'); badge.className=`badge ${String(x.status).toUpperCase()==='COMPLETED'?'badge--completed':String(x.status).toUpperCase()==='REJECTED'?'badge--rejected':'badge--pending'}`; badge.textContent=x.status || 'Pending'; meta.append(title,badge);
       const quantity=document.createElement('p'); quantity.textContent=`${x.quantity} × ${money(x.total / x.quantity)}`;
       const date=document.createElement('p'); date.className='muted'; date.textContent=`Requested ${dateText(x.date)} · Estimate ${money(x.total)}`;
       card.append(meta,quantity,date);
@@ -331,7 +379,7 @@
       current.forEach(order => {
         const card = document.createElement('article'); card.className = 'request-card';
         const title = document.createElement('h3'); title.textContent = `${order.type} · ${order.id}`;
-        const badge = document.createElement('span'); badge.className = 'badge badge--pending'; badge.textContent = 'Preview · Pending';
+        const badge = document.createElement('span'); badge.className = `badge ${String(order.status).toUpperCase()==='REJECTED'?'badge--rejected':String(order.status).toUpperCase()==='DELIVERED'?'badge--paid':'badge--pending'}`; badge.textContent = order.status || 'Pending';
         const date = document.createElement('p'); date.textContent = dateText(order.date);
         const details = document.createElement('p'); details.textContent = order.items.map(x => `${x.name} × ${x.quantity}`).join(', ');
         const total = document.createElement('strong'); total.textContent = money(order.total);
@@ -347,7 +395,7 @@
         history.forEach(order => {
           const card=document.createElement('article'); card.className='request-card';
           const title=document.createElement('h3'); title.textContent=`Food · ${order.id}`;
-          const status=document.createElement('span'); status.className=`badge ${order.status==='Rejected'?'badge--rejected':'badge--paid'}`; status.textContent=order.status;
+          const status=document.createElement('span'); status.className=`badge ${String(order.status).toUpperCase()==='REJECTED'?'badge--rejected':'badge--paid'}`; status.textContent=order.status;
           const detail=document.createElement('p'); detail.textContent=order.items.map(item=>`${item.name} × ${item.quantity}`).join(', ');
           const amount=document.createElement('strong'); amount.textContent=money(order.total);
           card.append(title,status,detail,amount); historyRoot.append(card);

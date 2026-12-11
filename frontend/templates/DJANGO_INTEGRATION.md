@@ -146,6 +146,14 @@ The static preview accepts any non-empty login credentials and offers separate R
 
 Backend views must require login for My Bookings and My Profile, and require both login and an eligible checked-in stay for Guest Dashboard, guest food ordering, guest services, guest orders, and the active guest bill. A user with only confirmed future bookings remains a registered user. For users with multiple stays, keep Guest Portal access while at least one eligible stay remains checked in. Do not trust the mock preview, client storage, hidden navigation, or template conditions as an authorization control.
 
+### Phase 8 guest portal data and actions
+
+Resolve the guest's eligible checked-in Stay once per request using the existing Active Guest query/helper, then use that exact Stay for every guest portal read and write. If `?stay=<id>` is supported for selecting among concurrent active stays, validate that the Stay belongs to the authenticated user and is still `CHECKED_IN`; otherwise use the helper's selected active Stay. Never accept a booking or stay identifier from form data without rechecking its ownership and active status. The static preview mirrors this rule through `RMSAuthPreview.getActiveStay()` and stores order/request rows with both `stayId` and `bookingId` beneath the account-scoped preview key.
+
+For `guest_dashboard`, provide `active_stay` (booking/stay references, room and dates), `service_catalog`, `recent_activity`, and a bill summary derived from that Stay. For `guest_food_order`, `guest_services`, and `guest_orders`, render catalog/history only for the resolved Stay. Food and service POST handlers must require authentication, CSRF protection, an eligible `CHECKED_IN` Stay belonging to the user, and server-side price/catalog validation; create each record against that Stay and return its current status to the guest. The guest order list should include current statuses and prior orders for that Stay. Do not add cancellation or staff fulfillment actions to guest views.
+
+For `bill_detail`, derive booking charges and any applicable food/service charges from the same active Stay and expose the Stay reference with the folio. Keep unprocessed requests as estimates until resort processing makes them billable. Keep payment verification, checkout approval, and room inspection in the later checkout phase. The local preview adds only approved, confirmed, completed, delivered, or processed requests to the selected Stay's booking charge; pending requests remain in the estimate section. Preview data is not Django persistence. Production templates and views must use backend data and must not depend on the browser preview script for authorization or charge totals.
+
 ## URL name contract used by templates
 
 Create these named URL patterns, or adapt the template tags to the backend's existing names:

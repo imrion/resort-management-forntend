@@ -120,6 +120,13 @@
   window.RMSAuthPreview = {
     getState:state,
     hasActiveStay:() => state().hasActiveStay,
+    getActiveStay(stayId) {
+      const current = state();
+      if (!current.isAuthenticated) return null;
+      const eligible = current.activeStays || [];
+      return stayId ? eligible.find(stay => String(stay.stayRecord.id) === String(stayId)) || null : eligible[0] || null;
+    },
+    canUseGuestPortal(stayId) { return Boolean(this.getActiveStay(stayId)); },
     getBooking(bookingId, stayId) {
       const current = state();
       return current.stays.find(stay => String(stay.bookingId || stay.id) === String(bookingId) && (!stayId || String(stay.stayRecord.id) === String(stayId))) || null;
@@ -175,8 +182,10 @@
     if(!current.isAuthenticated){
       const requested=`${path}${location.search}${location.hash}`;
       write(sessionStorage,INTENT_KEY,requested);
+      if(guestOnly.has(path)) document.body.hidden=true;
       go(`login.html?next=${encodeURIComponent(requested)}`);
-    } else if(guestOnly.has(path) && !current.hasActiveStay){
+    } else if(guestOnly.has(path) && !window.RMSAuthPreview.canUseGuestPortal(new URLSearchParams(location.search).get('stay'))){
+      document.body.hidden=true;
       go('index.html','Guest Portal access requires an active checked-in stay. A confirmed booking does not count as check-in.');
     }
   }
