@@ -2,6 +2,7 @@
 (() => {
   const SESSION_KEY = 'saltwind.auth-preview.session.v1';
   const STAYS_KEY = 'saltwind.auth-preview.stays.v1';
+  const GUEST_PORTAL_KEY = 'saltwind.guest.portal.preview.v1';
   const INTENT_KEY = 'saltwind.auth-preview.intent.v1';
   const read = (storage, key, fallback) => {
     try { return JSON.parse(storage.getItem(key)) ?? fallback; } catch { return fallback; }
@@ -11,6 +12,7 @@
   };
   const normalized = value => String(value || '').trim().toLowerCase();
   const accountKey = user => normalized(user?.username || user?.email || 'demo-guest');
+  const onCheckoutAdminPreview = () => location.pathname.split('/').pop().toLowerCase() === 'admin-guest-requests.html';
   const normalizeBooking = record => {
     const rawBooking = record.bookingRecord?.status || record.bookingStatus || record.status || 'PENDING';
     const bookingStatus = String(rawBooking).toUpperCase() === 'COMPLETED' ? 'CONFIRMED' : String(rawBooking).toUpperCase();
@@ -48,6 +50,15 @@
     const stays = readStays(session.user);
     const activeStays = stays.filter(stay => stay.stayRecord.status === 'CHECKED_IN' && stay.stayRecord.eligible !== false);
     return { ...session, stays, activeStays, hasActiveStay:activeStays.length > 0 };
+  };
+  const previewFolioForStay = (current, stay) => {
+    const portal = read(localStorage, GUEST_PORTAL_KEY, {}), account = portal[accountKey(current.user)] || {};
+    const rows = [...(Array.isArray(account.orders) ? account.orders : []), ...(Array.isArray(account.services) ? account.services : [])].filter(row => row.stayId ? String(row.stayId) === String(stay.stayRecord.id) : current.activeStays.length === 1 && stay.stayRecord.status === 'CHECKED_IN');
+    const billable = rows.filter(row => ['APPROVED','CONFIRMED','COMPLETED','DELIVERED','PROCESSED'].includes(String(row.status || '').toUpperCase()));
+    const pending = rows.filter(row => String(row.status || '').toUpperCase() === 'PENDING');
+    const amountFor = (list, type) => list.filter(row => row.type === type).reduce((sum,row) => sum + Number(row.total || 0),0);
+    const roomCharge = Number(stay.totalAmount ?? stay.total ?? 0), foodCharges = amountFor(billable,'Food'), serviceCharges = amountFor(billable,'Service');
+    return { roomCharge, foodCharges, serviceCharges, pendingEstimates:pending.reduce((sum,row)=>sum+Number(row.total||0),0), pendingItems:pending.map(row=>({type:row.type,name:row.name || row.items?.map(item=>item.name).join(', ') || row.id,total:Number(row.total||0)})), total:roomCharge+foodCharges+serviceCharges };
   };
   const safeNext = value => {
     if (!value) return '';
@@ -131,6 +142,51 @@
       const current = state();
       return current.stays.find(stay => String(stay.bookingId || stay.id) === String(bookingId) && (!stayId || String(stay.stayRecord.id) === String(stayId))) || null;
     },
+    requestCheckout(bookingId, stayId) {
+      const current = state();
+      if (!current.isAuthenticated || !current.user || !stayId) return false;
+      const eligible = current.activeStays.find(stay => String(stay.bookingRecord.id) === String(bookingId) && String(stay.stayRecord.id) === String(stayId));
+      if (!eligible) return false;
+      const all = read(localStorage, STAYS_KEY, {}), key = accountKey(current.user);
+      if (!Array.isArray(all[key])) return false;
+      let created = false;
+      all[key] = all[key].map(raw => {
+        const stay = normalizeBooking(raw);
+        if (String(stay.bookingRecord.id) !== String(bookingId) || String(stay.stayRecord.id) !== String(stayId) || stay.stayRecord.status !== 'CHECKED_IN' || stay.checkoutRequest) return stay;
+        created = true;
+        return { ...stay, checkoutRequest:{ id:`CHECKOUT-${Date.now()}`, bookingId:String(bookingId), stayId:String(stayId), guestName:current.user.fullName || current.user.username || 'Guest', room:[stay.roomType,stay.room || stay.roomNumber].filter(Boolean).join(' · ') || 'Room not specified', status:'PENDING', requestedAt:new Date().toISOString(), billReviewed:false, paymentStatus:'UNPAID', roomInspectionComplete:false } };
+      });
+      return created ? write(localStorage, STAYS_KEY, all) : false;
+    },
+    getCheckoutRequests() {
+      const current = state();
+      if (!current.isAuthenticated || !current.user) return [];
+      return current.stays.filter(stay => stay.checkoutRequest).map(stay => {
+        const request = stay.checkoutRequest;
+        const folio = previewFolioForStay(current, stay);
+        return { ...request, bookingId:String(stay.bookingRecord.id), stayId:String(stay.stayRecord.id), guestName:request.guestName || stay.guestName || current.user.fullName || current.user.username, room:request.room || [stay.roomType,stay.room || stay.roomNumber].filter(Boolean).join(' · ') || 'Room not specified', stayStatus:stay.stayRecord.status, checkOutAt:stay.stayRecord.checkOutAt, billReviewedCurrent:request.billReviewed === true && Number(request.reviewedTotal) === folio.total, folio };
+      });
+    },
+    getCheckoutRequest(bookingId, stayId) { return this.getCheckoutRequests().find(request => String(request.bookingId) === String(bookingId) && String(request.stayId) === String(stayId)) || null; },
+    updateCheckoutRequest(bookingId, stayId, action) {
+      const current = state();
+      if (!onCheckoutAdminPreview()) return false;
+      if (!current.isAuthenticated || !current.user || !current.activeStays.some(stay => String(stay.bookingRecord.id) === String(bookingId) && String(stay.stayRecord.id) === String(stayId))) return false;
+      const all = read(localStorage, STAYS_KEY, {}), key = accountKey(current.user);
+      if (!Array.isArray(all[key])) return false;
+      let changed = false;
+      all[key] = all[key].map(raw => {
+        const stay = normalizeBooking(raw), request = stay.checkoutRequest;
+        if (String(stay.bookingRecord.id) !== String(bookingId) || String(stay.stayRecord.id) !== String(stayId) || !request || request.status !== 'PENDING') return stay;
+        const nextRequest = { ...request }, folio = previewFolioForStay(current, stay);
+        if (action === 'review-bill') { nextRequest.billReviewed = true; nextRequest.reviewedTotal = folio.total; nextRequest.billReviewedAt = new Date().toISOString(); nextRequest.paymentStatus='UNPAID'; nextRequest.paymentVerifiedAt=null; }
+        else if (action === 'verify-payment' && request.billReviewed && Number(request.reviewedTotal) === folio.total) { nextRequest.paymentStatus = 'PAID'; nextRequest.paymentVerifiedAt = new Date().toISOString(); }
+        else if (action === 'inspect-room') { nextRequest.roomInspectionComplete = true; nextRequest.roomInspectionCompletedAt = new Date().toISOString(); }
+        else return stay;
+        changed = true; return { ...stay, checkoutRequest:nextRequest };
+      });
+      return changed ? write(localStorage, STAYS_KEY, all) : false;
+    },
     getAdminCheckedInStays() {
       const current = state();
       if (!current.isAuthenticated || !current.user) return [];
@@ -148,6 +204,8 @@
     applyAdminBookingTransition(bookingId, transition, stayId) {
       const current = state();
       if (!current.isAuthenticated || !current.user) return false;
+      if (transition === 'check-out' && !onCheckoutAdminPreview()) return false;
+      if (transition === 'check-out' && !stayId) return false;
       const all = read(localStorage, STAYS_KEY, {});
       const key = accountKey(current.user);
       if (!Array.isArray(all[key])) return false;
@@ -159,7 +217,7 @@
           if (transition === 'confirm' && next.bookingRecord.status === 'PENDING') next.bookingRecord.status = 'CONFIRMED';
           else if (transition === 'reject' && next.bookingRecord.status === 'PENDING') next.bookingRecord.status = 'REJECTED';
           else if (transition === 'check-in' && next.bookingRecord.status === 'CONFIRMED' && ['NOT_ARRIVED', 'UPCOMING'].includes(next.stayRecord.status)) { next.stayRecord.status = 'CHECKED_IN'; next.stayRecord.checkInAt = new Date().toISOString(); next.stayRecord.eligible = true; }
-          else if (transition === 'check-out' && next.stayRecord.status === 'CHECKED_IN') { next.stayRecord.status = 'CHECKED_OUT'; next.stayRecord.checkOutAt = new Date().toISOString(); }
+          else if (transition === 'check-out' && String(next.stayRecord.id) === String(stayId) && next.stayRecord.status === 'CHECKED_IN' && next.checkoutRequest?.status === 'PENDING' && next.checkoutRequest.billReviewed === true && Number(next.checkoutRequest.reviewedTotal) === previewFolioForStay(current, next).total && next.checkoutRequest.paymentStatus === 'PAID' && next.checkoutRequest.roomInspectionComplete === true) { next.stayRecord.status = 'CHECKED_OUT'; next.stayRecord.checkOutAt = new Date().toISOString(); next.checkoutRequest = { ...next.checkoutRequest, status:'COMPLETED', completedAt:next.stayRecord.checkOutAt }; }
           else return stay;
           changed = true;
           return normalizeBooking(next);
@@ -186,7 +244,8 @@
       go(`login.html?next=${encodeURIComponent(requested)}`);
     } else if(guestOnly.has(path) && !window.RMSAuthPreview.canUseGuestPortal(new URLSearchParams(location.search).get('stay'))){
       document.body.hidden=true;
-      go('index.html','Guest Portal access requires an active checked-in stay. A confirmed booking does not count as check-in.');
+      if(current.hasActiveStay){ const params=new URLSearchParams(location.search); params.delete('stay'); go(`${path}${params.size?`?${params}`:''}${location.hash}`); }
+      else go('index.html','Guest Portal access requires an active checked-in stay. A confirmed booking does not count as check-in.');
     }
   }
   if (nav && current.isAuthenticated) {

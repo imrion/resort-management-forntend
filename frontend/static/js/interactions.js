@@ -104,7 +104,6 @@
       if (action === 'approve' && currentBooking === 'PENDING') return ['CONFIRMED', currentStay];
       if (action === 'reject' && currentBooking === 'PENDING') return ['REJECTED', currentStay];
       if (action === 'check-in' && currentBooking === 'CONFIRMED' && currentStay === 'NOT_ARRIVED') return [currentBooking, 'CHECKED_IN'];
-      if (action === 'check-out' && currentStay === 'CHECKED_IN') return [currentBooking, 'CHECKED_OUT'];
       return null;
     };
     const persist = (id, action, stayId) => window.RMSAuthPreview?.applyAdminBookingTransition?.(id, action === 'approve' ? 'confirm' : action, stayId);
@@ -119,7 +118,7 @@
         const action = button.dataset.bookingAction;
         button.hidden = action === 'approve' || action === 'reject' ? bookingStatus !== 'PENDING'
           : action === 'check-in' ? !(bookingStatus === 'CONFIRMED' && stayStatus === 'NOT_ARRIVED')
-          : action === 'check-out' ? stayStatus !== 'CHECKED_IN' : false;
+          : action === 'check-out' ? true : false;
       });
     };
     const detail = bookingAdmin.matches('[data-booking-detail]');
@@ -145,7 +144,7 @@
       }
       bookingAdmin.querySelectorAll('[data-booking-action]').forEach(control=>{
         const action=control.dataset.bookingAction, bookingStatus=bookingAdmin.dataset.bookingStatus, stayStatus=bookingAdmin.dataset.stayStatus;
-        control.hidden=action==='approve'||action==='reject'?bookingStatus!=='PENDING':action==='check-in'?!(bookingStatus==='CONFIRMED'&&stayStatus==='NOT_ARRIVED'):action==='check-out'?stayStatus!=='CHECKED_IN':false;
+        control.hidden=action==='approve'||action==='reject'?bookingStatus!=='PENDING':action==='check-in'?!(bookingStatus==='CONFIRMED'&&stayStatus==='NOT_ARRIVED'):action==='check-out'?true:false;
       });
     }
     const rows = bookingAdmin.querySelectorAll('[data-booking-row]');
@@ -166,7 +165,7 @@
       if (s) { s.textContent = label(next[1]); s.className = `badge ${badgeClass(next[1])}`; }
       bookingAdmin.querySelectorAll('[data-booking-action]').forEach(control => {
         const a = control.dataset.bookingAction;
-        control.hidden = a === 'approve' || a === 'reject' ? next[0] !== 'PENDING' : a === 'check-in' ? !(next[0] === 'CONFIRMED' && next[1] === 'NOT_ARRIVED') : a === 'check-out' ? next[1] !== 'CHECKED_IN' : false;
+        control.hidden = a === 'approve' || a === 'reject' ? next[0] !== 'PENDING' : a === 'check-in' ? !(next[0] === 'CONFIRMED' && next[1] === 'NOT_ARRIVED') : a === 'check-out' ? true : false;
       });
       const timestamp = action === 'check-in' ? bookingAdmin.querySelector('[data-check-in-at]') : action === 'check-out' ? bookingAdmin.querySelector('[data-check-out-at]') : null;
       if (timestamp) timestamp.textContent = new Intl.DateTimeFormat(undefined, { dateStyle:'medium', timeStyle:'short' }).format(new Date());
@@ -222,6 +221,85 @@
       if (detail) { const timestamp=bookingAdmin.querySelector('[data-check-in-at]'); if(timestamp) timestamp.textContent=new Intl.DateTimeFormat(undefined,{dateStyle:'medium',timeStyle:'short'}).format(new Date()); }
       panel.hidden=true; form.reset(); error.hidden=true; pendingCheckIn=null;
     });
+  }
+
+  // Checkout requests use the same account-scoped Stay records as check-in and the guest folio.
+  const checkoutInbox = document.querySelector('[data-checkout-inbox]');
+  if (checkoutInbox) {
+    const pendingRoot = checkoutInbox.querySelector('[data-checkout-pending]');
+    const completedRoot = checkoutInbox.querySelector('[data-checkout-completed]');
+    const empty = checkoutInbox.querySelector('[data-checkout-empty]');
+    const completedTitle = checkoutInbox.querySelector('[data-checkout-completed-title]');
+    const money = value => `BDT ${Number(value || 0).toLocaleString('en-BD')}`;
+    const addText = (parent, tag, className, value) => { const node=document.createElement(tag); if(className)node.className=className; node.textContent=value; parent.append(node); return node; };
+    const render = () => {
+      const requests = window.RMSAuthPreview?.getCheckoutRequests?.() || [];
+      const pending = requests.filter(request => request.status === 'PENDING' && request.stayStatus === 'CHECKED_IN');
+      const completed = requests.filter(request => request.status === 'COMPLETED');
+      pendingRoot.replaceChildren(); completedRoot.replaceChildren();
+      empty.hidden = pending.length > 0 || completed.length > 0;
+      completedTitle.hidden = completed.length === 0;
+      const buildCard = (request, isPending) => {
+        const card=document.createElement('article'); card.className='request-card checkout-review-card';
+        addText(card,'h3','',`Check-out · Booking #${request.bookingId} · Stay #${request.stayId}`);
+        addText(card,'p','',`${request.guestName} · ${request.room}`);
+        addText(card,'p','muted',`Requested ${request.requestedAt ? new Date(request.requestedAt).toLocaleString() : 'Date not recorded'}`);
+        const status=document.createElement('span'); status.className=`badge ${isPending?'badge--pending':'badge--completed'}`; status.textContent=isPending?'Pending':'Completed'; card.append(status);
+        const folio=document.createElement('dl'); folio.className='summary checkout-review-card__folio';
+        [['Room charges',request.folio.roomCharge],['Processed food',request.folio.foodCharges],['Processed services',request.folio.serviceCharges],['Final payable',request.folio.total]].forEach(([label,value])=>{addText(folio,'dt','',label);addText(folio,'dd','',money(value));});
+        addText(folio,'dt','','Pending estimates'); addText(folio,'dd','',money(request.folio.pendingEstimates));
+        addText(folio,'dt','','Payment status'); addText(folio,'dd','',request.paymentStatus === 'PAID' ? (request.billReviewedCurrent ? `Paid · verified ${request.paymentVerifiedAt ? new Date(request.paymentVerifiedAt).toLocaleString() : ''}` : 'Previously verified · final bill changed; review and verify again') : 'Unpaid');
+        card.append(folio);
+        if (request.folio.pendingItems?.length) {
+          const estimates=document.createElement('ul'); estimates.className='checkout-review-card__estimates';
+          request.folio.pendingItems.forEach(item=>addText(estimates,'li','',`${item.type}: ${item.name} · ${money(item.total)} (estimate)`)); card.append(estimates);
+        }
+        if (isPending) {
+          const checks=document.createElement('ul'); checks.className='checkout-review-card__checks';
+          [['Bill reviewed',request.billReviewedCurrent],['Payment verified',request.paymentStatus==='PAID'],['Room inspection complete',request.roomInspectionComplete===true]].forEach(([label,done])=>addText(checks,'li','',`${done?'✓':'○'} ${label}`)); card.append(checks);
+          const actions=document.createElement('div'); actions.className='form-actions';
+          const review=document.createElement('button'); review.type='button'; review.className='btn btn--ghost btn--sm'; review.dataset.checkoutAction='review-bill'; review.textContent=request.billReviewedCurrent?'Final bill reviewed ✓':'Review final bill'; actions.append(review);
+          const payment=document.createElement('button'); payment.type='button'; payment.className='btn btn--ghost btn--sm'; payment.dataset.checkoutAction='verify-payment'; payment.disabled=!request.billReviewedCurrent || request.paymentStatus==='PAID'; payment.textContent=request.paymentStatus==='PAID'?'Payment verified ✓':'Verify payment as paid'; actions.append(payment);
+          const inspection=document.createElement('button'); inspection.type='button'; inspection.className='btn btn--ghost btn--sm'; inspection.dataset.checkoutAction='inspect-room'; inspection.disabled=request.roomInspectionComplete===true; inspection.textContent=request.roomInspectionComplete?'Room inspection complete ✓':'Mark room inspection complete'; actions.append(inspection);
+          const confirm=document.createElement('button'); confirm.type='button'; confirm.className='btn btn--primary btn--sm'; confirm.dataset.checkoutAction='confirm-checkout'; confirm.disabled=!(request.billReviewedCurrent && request.paymentStatus==='PAID' && request.roomInspectionComplete===true); confirm.textContent='Confirm check-out'; actions.append(confirm);
+          card.append(actions);
+        } else addText(card,'p','muted',`Checked out ${request.checkOutAt ? new Date(request.checkOutAt).toLocaleString() : ''}`);
+        return card;
+      };
+      pending.forEach(request=>pendingRoot.append(buildCard(request,true)));
+      completed.forEach(request=>completedRoot.append(buildCard(request,false)));
+    };
+    checkoutInbox.addEventListener('click', event => {
+      const button=event.target.closest('[data-checkout-action]'); if(!button)return;
+      const card=button.closest('.checkout-review-card');
+      const ids=card.querySelector('h3')?.textContent.match(/Booking #(.*?) · Stay #(.*)$/);
+      const request=(window.RMSAuthPreview?.getCheckoutRequests?.()||[]).find(item=>item.bookingId===ids?.[1]&&item.stayId===ids?.[2]);
+      if(!request)return;
+      const action=button.dataset.checkoutAction;
+      if(action==='review-bill'){
+        if(window.RMSAuthPreview.updateCheckoutRequest(request.bookingId,request.stayId,'review-bill')){window.RMS?.toast('Final bill reviewed for this stay.','success');render();}
+      } else if(action==='verify-payment'){
+        if(!request.billReviewedCurrent)return window.RMS?.toast('Review the current final bill before verifying payment.','error');
+        if(!window.confirm(`Confirm payment of ${money(request.folio.total)} has been received and verified for Stay #${request.stayId}?`))return;
+        if(window.RMSAuthPreview.updateCheckoutRequest(request.bookingId,request.stayId,'verify-payment')){window.RMS?.toast('Payment explicitly verified as paid.','success');render();}
+      } else if(action==='inspect-room'){
+        if(window.RMSAuthPreview.updateCheckoutRequest(request.bookingId,request.stayId,'inspect-room')){window.RMS?.toast('Room inspection marked complete.','success');render();}
+      } else if(action==='confirm-checkout'){
+        if(!(request.billReviewedCurrent&&request.paymentStatus==='PAID'&&request.roomInspectionComplete))return;
+        if(!window.confirm(`Confirm check-out for ${request.guestName}, Booking #${request.bookingId}, Stay #${request.stayId}?`))return;
+        if(window.RMSAuthPreview.applyAdminBookingTransition(request.bookingId,'check-out',request.stayId)){window.RMS?.toast('Check-out confirmed. The selected stay is now checked out.','success');render();}
+        else window.RMS?.toast('Check-out could not be completed. Recheck stay status, final bill, payment, and room inspection.','error');
+      }
+    });
+    const checkoutAccount = String(window.RMSAuthPreview?.getState?.().user?.username || window.RMSAuthPreview?.getState?.().user?.email || '').trim().toLowerCase();
+    window.addEventListener('storage', event => {
+      if (event.key !== 'saltwind.auth-preview.stays.v1') return;
+      try {
+        const before=JSON.parse(event.oldValue || '{}')[checkoutAccount] || [], after=JSON.parse(event.newValue || '{}')[checkoutAccount] || [];
+        if (JSON.stringify(before) !== JSON.stringify(after)) render();
+      } catch {}
+    });
+    render();
   }
 
   // Demo availability windows use [check-in, check-out) hotel-date ranges.
@@ -390,7 +468,7 @@
       const action = button.dataset.bookingAction;
       button.hidden = action === 'approve' || action === 'reject' ? record.status !== 'PENDING'
         : action === 'check-in' ? !(record.status === 'CONFIRMED' && record.stay === 'NOT_ARRIVED')
-        : action === 'check-out' ? record.stay !== 'CHECKED_IN' : false;
+        : action === 'check-out' ? true : false;
     });
   }
 

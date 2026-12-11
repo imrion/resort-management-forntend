@@ -41,6 +41,13 @@
   // Django pages receive server context later; browser-only preview behavior stays isolated here.
   if (!document.body.hasAttribute('data-auth-preview')) return;
   const previewState = window.RMSAuthPreview?.getState?.() || {};
+  window.addEventListener('storage', event => {
+    if (event.key !== 'saltwind.auth-preview.stays.v1') return;
+    try {
+      const oldAccount = JSON.parse(event.oldValue || '{}')[accountId] || [], nextAccount = JSON.parse(event.newValue || '{}')[accountId] || [];
+      if (JSON.stringify(oldAccount) !== JSON.stringify(nextAccount)) location.reload();
+    } catch {}
+  });
   const statusNames = { PENDING:'Pending', CONFIRMED:'Confirmed', REJECTED:'Rejected', CANCELLED:'Cancelled', COMPLETED:'Completed' };
   const statusClasses = { PENDING:'badge--pending', CONFIRMED:'badge--confirmed', REJECTED:'badge--rejected', CANCELLED:'badge--cancelled', COMPLETED:'badge--completed' };
   const dateLabel = value => {
@@ -199,6 +206,27 @@
         });
       }
     }
+  }
+
+  const checkoutPanel = $('[data-checkout-panel]');
+  if (checkoutPanel && activeStay) {
+    const checkoutButton = $('[data-checkout-request]', checkoutPanel);
+    const statusRoot = $('[data-checkout-request-status]', checkoutPanel);
+    const checkoutRequest = window.RMSAuthPreview?.getCheckoutRequest?.(activeStay.bookingId || activeStay.id, activeStay.stayRecord.id);
+    if (checkoutButton) checkoutButton.hidden = Boolean(checkoutRequest) || !canSubmitGuestRequest();
+    if (statusRoot && checkoutRequest) {
+      const status = document.createElement('p'); status.className='portal-note';
+      status.textContent = checkoutRequest.status === 'COMPLETED' ? `Check-out completed ${dateText(checkoutRequest.completedAt)}.` : `Check-out requested ${dateText(checkoutRequest.requestedAt)} · Status: ${checkoutRequest.status}. Staff will review your final bill, payment, and room inspection.`;
+      statusRoot.replaceChildren(status);
+    }
+    checkoutButton?.addEventListener('click', () => {
+      if (!canSubmitGuestRequest() || window.RMSAuthPreview?.getCheckoutRequest?.(activeStay.bookingId || activeStay.id, activeStay.stayRecord.id)) return;
+      if (!window.confirm('Submit a check-out request for this stay? Your stay will remain checked in until staff review the bill, verify payment, complete the room inspection, and confirm check-out.')) return;
+      const saved = window.RMSAuthPreview?.requestCheckout?.(activeStay.bookingId || activeStay.id, activeStay.stayRecord.id);
+      if (!saved) { window.RMS?.toast?.('Could not create the check-out request. Refresh and verify the stay status.','error'); return; }
+      window.RMS?.toast?.('Check-out request submitted. Your stay remains active until staff confirms it.','success');
+      location.reload();
+    });
   }
 
   // Guest ordering uses the existing menu cards and keeps all browser-only behavior labeled as a preview.
