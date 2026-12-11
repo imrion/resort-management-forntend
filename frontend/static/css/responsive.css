@@ -114,6 +114,11 @@ main:has(.steps) + .site-footer{margin-top:0;padding-top:clamp(3.5rem,6vw,5rem)}
 .admin__content > .grid--4 > .stat{box-sizing:border-box;min-height:196px;height:100%;align-self:stretch;transform:none!important;animation:none!important}
 @media(max-width:900px){.section--booking-steps .steps{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:520px){.section--booking-steps .steps{grid-template-columns:1fr}}
+
+@media(max-width:700px){
+  .admin__content[data-admin-bookings] .table-wrap tbody tr:hover td:last-child,
+  .admin__content [data-admin-bookings] .table-wrap tbody tr:hover td:last-child{background:rgba(12,27,42,.96)}
+}
 @media(max-width:900px){main:has(.steps) .steps{grid-template-columns:repeat(2,minmax(0,1fr))}main:has(.steps) .steps li{min-height:180px}}
 @media(max-width:520px){main:has(.steps) .section:has(.steps){padding-block:4rem}main:has(.steps) .section:has(.steps) .section-head{text-align:left}main:has(.steps) .steps{grid-template-columns:1fr}main:has(.steps) .steps li{min-height:0;padding:1.2rem}}
 

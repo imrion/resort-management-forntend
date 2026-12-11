@@ -1,7 +1,5 @@
 /* Isolated, tab-scoped authentication preview. It is not an authorization layer. */
 (() => {
-  if (!document.body.hasAttribute('data-auth-preview')) return;
-
   const SESSION_KEY = 'saltwind.auth-preview.session.v1';
   const STAYS_KEY = 'saltwind.auth-preview.stays.v1';
   const INTENT_KEY = 'saltwind.auth-preview.intent.v1';
@@ -13,33 +11,42 @@
   };
   const normalized = value => String(value || '').trim().toLowerCase();
   const accountKey = user => normalized(user?.username || user?.email || 'demo-guest');
+  const normalizeBooking = record => {
+    const rawBooking = record.bookingRecord?.status || record.bookingStatus || record.status || 'PENDING';
+    const bookingStatus = String(rawBooking).toUpperCase() === 'COMPLETED' ? 'CONFIRMED' : String(rawBooking).toUpperCase();
+    const rawStay = String(record.stayRecord?.status || record.stayStatus || 'NOT_ARRIVED').trim().toUpperCase().replace(/[\s-]+/g, '_');
+    const stayStatus = ['UPCOMING', 'NOT_STARTED', 'NOT_ARRIVED'].includes(rawStay) ? 'NOT_ARRIVED' : rawStay;
+    const bookingRecord = { ...(record.bookingRecord || {}), id:String(record.bookingRecord?.id || record.bookingId || record.id), status:bookingStatus };
+    const stayRecord = { ...(record.stayRecord || {}), status:stayStatus, checkInAt:record.stayRecord?.checkInAt || record.checkInAt || null, checkOutAt:record.stayRecord?.checkOutAt || record.checkOutAt || null, eligible:record.stayRecord?.eligible ?? record.eligible };
+    return { ...record, bookingRecord, stayRecord, bookingId:bookingRecord.id, bookingStatus:bookingRecord.status, stayStatus:stayRecord.status, checkInAt:stayRecord.checkInAt || null, checkOutAt:stayRecord.checkOutAt || null, eligible:stayRecord.eligible };
+  };
   const previewBookings = (user, activeGuest = false) => {
     const guestName = user?.fullName || user?.username || 'Demo Guest';
     const booking = (data) => ({ guestName, guestCount:2, ...data });
-    const confirmed = booking({ id:'1042', bookingId:'1042', bookingStatus:'CONFIRMED', stayStatus:activeGuest?'CHECKED_IN':'UPCOMING', room:'204', roomType:'Deluxe Sea View', checkIn:activeGuest?'2026-12-10':'2027-01-10', checkOut:activeGuest?'2026-12-12':'2027-01-12', totalAmount:8800 });
-    const pending = booking({ id:'1051', bookingId:'1051', bookingStatus:'PENDING', stayStatus:'UPCOMING', room:'112', roomType:'Garden Double', checkIn:'2026-12-20', checkOut:'2026-12-22', totalAmount:6900 });
-    const rejected = booking({ id:'0987', bookingId:'0987', bookingStatus:'REJECTED', stayStatus:'NOT_STARTED', room:'101', roomType:'Garden Single', checkIn:'2026-11-15', checkOut:'2026-11-16', guestCount:1, totalAmount:2500 });
-    const cancelled = booking({ id:'0972', bookingId:'0972', bookingStatus:'CANCELLED', stayStatus:'NOT_STARTED', room:'114', roomType:'Garden Double', checkIn:'2026-10-10', checkOut:'2026-10-12', totalAmount:6900 });
+    const confirmed = booking({ id:'1042', bookingId:'1042', bookingStatus:'CONFIRMED', stayStatus:activeGuest?'CHECKED_IN':'NOT_ARRIVED', checkInAt:activeGuest?'2026-12-10T09:00:00+06:00':null, room:'204', roomType:'Deluxe Sea View', checkIn:activeGuest?'2026-12-10':'2027-01-10', checkOut:activeGuest?'2026-12-12':'2027-01-12', totalAmount:8800 });
+    const pending = booking({ id:'1051', bookingId:'1051', bookingStatus:'PENDING', stayStatus:'NOT_ARRIVED', room:'112', roomType:'Garden Double', checkIn:'2026-12-20', checkOut:'2026-12-22', totalAmount:6900 });
+    const rejected = booking({ id:'0987', bookingId:'0987', bookingStatus:'REJECTED', stayStatus:'NOT_ARRIVED', room:'101', roomType:'Garden Single', checkIn:'2026-11-15', checkOut:'2026-11-16', guestCount:1, totalAmount:2500 });
+    const cancelled = booking({ id:'0972', bookingId:'0972', bookingStatus:'CANCELLED', stayStatus:'NOT_ARRIVED', room:'114', roomType:'Garden Double', checkIn:'2026-10-10', checkOut:'2026-10-12', totalAmount:6900 });
     if (!activeGuest) return [confirmed, pending, rejected, cancelled];
-    const completed = booking({ id:'1018', bookingId:'1018', bookingStatus:'COMPLETED', stayStatus:'CHECKED_OUT', room:'112', roomType:'Garden Double', checkIn:'2026-11-02', checkOut:'2026-11-04', totalAmount:6900 });
+    const completed = booking({ id:'1018', bookingId:'1018', bookingStatus:'CONFIRMED', stayStatus:'CHECKED_OUT', checkInAt:'2026-11-02T14:00:00+06:00', checkOutAt:'2026-11-04T11:00:00+06:00', room:'112', roomType:'Garden Double', checkIn:'2026-11-02', checkOut:'2026-11-04', totalAmount:6900 });
     return [confirmed, pending, rejected, cancelled, completed];
   };
   const readSession = () => read(sessionStorage, SESSION_KEY, null);
   const readStays = user => {
     const all = read(localStorage, STAYS_KEY, {});
-    if (Array.isArray(all[accountKey(user)])) return all[accountKey(user)];
-    return previewBookings(user);
+    if (Array.isArray(all[accountKey(user)])) return all[accountKey(user)].map(normalizeBooking);
+    return previewBookings(user).map(normalizeBooking);
   };
   const saveStays = (user, stays) => {
     const all = read(localStorage, STAYS_KEY, {});
-    all[accountKey(user)] = stays;
+    all[accountKey(user)] = stays.map(normalizeBooking);
     write(localStorage, STAYS_KEY, all);
   };
   const state = () => {
     const session = readSession();
     if (!session?.isAuthenticated || !session.user) return { isAuthenticated:false, user:null, stays:[], activeStays:[], hasActiveStay:false };
     const stays = readStays(session.user);
-    const activeStays = stays.filter(stay => stay.stayStatus === 'CHECKED_IN' && stay.eligible !== false);
+    const activeStays = stays.filter(stay => stay.stayRecord.status === 'CHECKED_IN' && stay.stayRecord.eligible !== false);
     return { ...session, stays, activeStays, hasActiveStay:activeStays.length > 0 };
   };
   const safeNext = value => {
@@ -98,8 +105,10 @@
   }
 
   function setLogin(user, mode) {
-    const stays = previewBookings(user, mode === 'active-guest');
-    if (mode === 'active-guest') stays[0].eligible = true;
+    const allStays = read(localStorage, STAYS_KEY, {});
+    const existing = allStays[accountKey(user)];
+    const stays = Array.isArray(existing) ? existing : previewBookings(user, mode === 'active-guest');
+    if (!Array.isArray(existing) && mode === 'active-guest') stays[0].eligible = true;
     saveStays(user,stays);
     write(sessionStorage,SESSION_KEY,{isAuthenticated:true,user,startedAt:new Date().toISOString()});
   }
@@ -111,9 +120,37 @@
   window.RMSAuthPreview = {
     getState:state,
     hasActiveStay:() => state().hasActiveStay,
+    getBooking(bookingId) {
+      const current = state();
+      return current.stays.find(stay => String(stay.bookingId || stay.id) === String(bookingId)) || null;
+    },
     updateProfile(changes) { const current=state(); if(!current.isAuthenticated)return false; const user={...current.user,...changes}; return write(sessionStorage,SESSION_KEY,{...readSession(),user}); },
+    applyAdminBookingTransition(bookingId, transition) {
+      const current = state();
+      if (!current.isAuthenticated || !current.user) return false;
+      const all = read(localStorage, STAYS_KEY, {});
+      const key = accountKey(current.user);
+      if (!Array.isArray(all[key])) return false;
+      let changed = false;
+      all[key] = all[key].map(raw => {
+          const stay = normalizeBooking(raw);
+          if (String(stay.bookingRecord.id) !== String(bookingId)) return stay;
+          const next = { ...stay, bookingRecord:{ ...stay.bookingRecord }, stayRecord:{ ...stay.stayRecord } };
+          if (transition === 'confirm' && next.bookingRecord.status === 'PENDING') next.bookingRecord.status = 'CONFIRMED';
+          else if (transition === 'reject' && next.bookingRecord.status === 'PENDING') next.bookingRecord.status = 'REJECTED';
+          else if (transition === 'check-in' && next.bookingRecord.status === 'CONFIRMED' && ['NOT_ARRIVED', 'UPCOMING'].includes(next.stayRecord.status)) { next.stayRecord.status = 'CHECKED_IN'; next.stayRecord.checkInAt = new Date().toISOString(); next.stayRecord.eligible = true; }
+          else if (transition === 'check-out' && next.stayRecord.status === 'CHECKED_IN') { next.stayRecord.status = 'CHECKED_OUT'; next.stayRecord.checkOutAt = new Date().toISOString(); }
+          else return stay;
+          changed = true;
+          return normalizeBooking(next);
+      });
+      return changed ? write(localStorage, STAYS_KEY, all) : false;
+    },
     logout
   };
+
+  // The read/write API is shared with admin static previews; mock login/navigation stays isolated.
+  if (!document.body.hasAttribute('data-auth-preview')) return;
 
   const current=state();
   renderNavbar(current);

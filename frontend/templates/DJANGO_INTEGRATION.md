@@ -4,9 +4,19 @@
 
 ## Project Structure & File Organization Rules
 
-Treat the existing project tree and this document as the source of truth for all future phases. Before adding a file, inspect the tree, check for an existing file or reusable component, and choose the established destination for that file type. Do not invent folders or duplicate files without an architectural need.
+Treat the existing project tree and this document as the source of truth for all future phases. Before creating any file, follow this required sequence:
 
-- Django templates belong in `templates/`. Keep existing leaf templates at the template root to preserve the documented lookup contract. Use the existing `public/`, `guest/`, and `admin/` base templates, and keep reusable partials in `templates/components/`.
+1. Inspect the complete existing directory structure.
+2. Identify the destination from the file type and this documented architecture.
+3. Check whether an existing file can be extended instead.
+4. Search for duplicate files and reusable components.
+5. Create the file only in the appropriate existing directory.
+6. If a file location changes, update and verify every reference.
+7. If the correct destination is unclear, stop and ask before creating the file.
+
+Do not invent folders or duplicate files without a genuine architectural need.
+
+- Django templates belong in `templates/`. Keep existing leaf templates at the template root to preserve the documented lookup contract. Use `public/customer_base.html` for public pages, `guest/guest_base.html` for guest pages, and `admin/admin_base.html` for admin pages. Keep reusable partials in `templates/components/`.
 - CSS belongs in `static/css/`; extend an existing stylesheet when practical.
 - JavaScript belongs in `static/js/`; extend an existing module when practical.
 - Images, SVGs, icons, fonts, and other frontend assets belong under their appropriate existing `static/` asset directories.
@@ -109,7 +119,7 @@ Page-specific styles load through the `page_css` block in each layout. Public an
 
 ## Authentication state and navigation
 
-The frontend has no Django backend in this repository. Standalone pages under `pages/` provide an isolated browser-only preview in `static/js/auth-preview.js`; it runs only on pages marked `data-auth-preview`. The mock session is tab-scoped in `sessionStorage`, mock stay examples are stored separately from the session in `localStorage`, and logout clears only the mock session and pending login intent. Mock data is not authentication, authorization, or resort account data. The profile preview can update only the mock session in the current tab.
+The frontend has no Django backend in this repository. `static/js/auth-preview.js` exposes a browser-only mock data API; customer login, redirect, profile, and navigation behavior runs only on standalone pages marked `data-auth-preview`. The mock session is tab-scoped in `sessionStorage`; account-scoped booking examples are in `localStorage` under `saltwind.auth-preview.stays.v1`. Each preview booking keeps `bookingRecord` (booking ID and booking status) separate from `stayRecord` (stay status, eligibility, and check-in/out timestamps), with flattened compatibility values returned to existing guest UI readers. Admin preview transitions update only the currently selected mock account; with no customer preview account selected, row changes are temporary UI demonstrations. The Django templates keep the shared script through `base.html`. This is mock UI data, not authentication, authorization, or resort account data. Production Django views must authorize staff and customers and enforce all transitions server-side.
 
 In Django-rendered pages, the public navbar expects `user.is_authenticated` and `has_active_stay`. The backend should compute `has_active_stay` from at least one eligible Stay whose stay status is `CHECKED_IN`. Do not infer it from a Booking with status `CONFIRMED`. The navbar then shows Login/Register for visitors, a profile menu for registered users, and the Guest Dashboard link only for an active guest. The guest base and its routes must be protected by backend authorization independently of template visibility.
 
