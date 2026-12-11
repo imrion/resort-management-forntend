@@ -1,54 +1,53 @@
-<!DOCTYPE html>
-<html lang="en"><head><script>document.documentElement.classList.add('page-entering');</script><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Bill | Saltwind Resort</title><!-- {% block title %} -->
-<link rel="icon" href="../static/img/logo.svg" type="image/svg+xml">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600;700&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../static/css/variables.css">
-<link rel="stylesheet" href="../static/css/base.css">
-<link rel="stylesheet" href="../static/css/components.css">
-<link rel="stylesheet" href="../static/css/forms.css">
-<link rel="stylesheet" href="../static/css/home.css">
-<link rel="stylesheet" href="../static/css/responsive.css">
-<!-- {% block extra_css %}{% endblock %} -->
-</head><body><div class="page-loader" role="status" aria-live="polite" aria-label="Loading page" aria-hidden="true"><div class="page-loader__panel"><span class="page-loader__symbol" aria-hidden="true"></span><span class="page-loader__brand">Saltwind Resort</span><span class="page-loader__message">One moment, please</span><span class="page-loader__progress" aria-hidden="true"><i></i></span></div></div>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>My bill | Saltwind Resort</title>
+  <link rel="icon" href="../static/img/logo.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600;700&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../static/css/variables.css"><link rel="stylesheet" href="../static/css/base.css"><link rel="stylesheet" href="../static/css/components.css"><link rel="stylesheet" href="../static/css/forms.css"><link rel="stylesheet" href="../static/css/dashboard.css"><link rel="stylesheet" href="../static/css/guest-portal.css"><link rel="stylesheet" href="../static/css/responsive.css">
+</head>
+<body class="portal" data-auth-preview>
 <a class="skip" href="#main">Skip to content</a>
-<!-- NAVBAR START ({% include 'components/navbar.html' %}) -->
-<header class="site-header"><div class="container site-header__in">
-<a class="brand" href="index.html"><img src="../static/img/logo.svg" alt="" width="30" height="30">Saltwind Resort</a>
-<button class="nav-toggle" data-nav-toggle aria-expanded="false" aria-controls="main-nav" aria-label="Open menu"><span></span></button>
-<nav id="main-nav" class="site-nav" data-nav aria-label="Main">
-<a href="index.html">Home</a><a href="rooms.html">Rooms</a><a href="food-menu.html">Dining</a><a href="my-bookings.html">My bookings</a>
-<!-- Django: show these two when not request.user.is_authenticated, otherwise show a Log out link -->
-<a class="btn btn--primary btn--sm nav-book" href="rooms.html">Book now</a><span class="site-nav__auth"><a class="btn btn--ghost btn--sm" href="login.html">Log in</a><a class="btn btn--primary btn--sm" href="register.html">Create account</a></span>
-</nav></div></header>
-<!-- NAVBAR END -->
-<main id="main">
-<!-- CONTENT START ({% block content %}) -->
-<div class="container section section--tight"><nav aria-label="Breadcrumb"><ol class="breadcrumb"><li><a href="index.html">Home</a></li><li><a href="my-bookings.html">My bookings</a></li><li aria-current="page">Bill #<span data-bill-booking-id>1042</span></li></ol></nav><div class="page-head"><div><h1>Bill for booking #<span data-bill-booking-id>1042</span></h1><div class="row"><span class="badge badge--confirmed">Confirmed</span><span class="badge badge--unpaid">Unpaid</span></div></div><div class="row"><button class="btn btn--ghost" data-print>Print bill</button><button class="btn btn--primary" data-modal-open="checkout-modal" data-confirm-text="Check out of Deluxe Sea View (204)? Your booking will be marked Completed." data-record-id="1042" data-action="check-out">Check out</button></div></div>
-<div class="grid" data-split><div class="table-wrap"><table><thead><tr><th>Item</th><th class="num">Qty</th><th class="num">Unit price</th><th class="num">Amount</th></tr></thead><tbody>
-<tr><td>Deluxe Sea View, per night</td><td class="num">2</td><td class="num">4,000</td><td class="num">8,000</td></tr>
-<tr><td>Fresh Fruit Bowl</td><td class="num">1</td><td class="num">200</td><td class="num">200</td></tr>
-<tr><td>Chicken Biryani</td><td class="num">1</td><td class="num">300</td><td class="num">300</td></tr>
-<tr><td>Swimming pool access (per guest-day)</td><td class="num">1</td><td class="num">300</td><td class="num">300</td></tr>
-</tbody><tfoot><tr><th colspan="3" class="num">Total (BDT)</th><th class="num">8,800</th></tr></tfoot></table></div>
-<aside class="card"><h2>Stay details</h2><dl class="summary"><dt>Check-in</dt><dd>12 Dec 2026</dd><dt>Check-out</dt><dd>14 Dec 2026</dd><dt>Guests</dt><dd>2</dd><dt>Meals</dt><dd>Breakfast included in room rate</dd></dl></aside></div></div>
-<p class="field__hint">Demo policy: cancellation cutoffs, taxes, deposits and refund eligibility are not calculated here. Confirm the resort policy before making changes.</p>
-<!-- CONTENT END -->
-</main>
-<!-- FOOTER START ({% include 'components/footer.html' %}) -->
-<footer class="site-footer"><div class="container"><div class="grid grid--3">
-<div><h3>Saltwind Resort</h3><p>A calm coastal stay, with rooms, dining and helpful guest services in one place.</p></div>
-<div><h3>Guests</h3><ul><li><a href="rooms.html">Browse rooms</a></li><li><a href="food-menu.html">Dining menu</a></li><li><a href="my-bookings.html">My bookings</a></li></ul></div>
-<div class="footer-contact"><span class="footer-kicker">A personal touch</span><h3>Need a hand?</h3><p>Leave your email and the resort team can get back to you.</p><form class="footer-form" method="post" data-validate data-demo><!-- {% csrf_token %} --><label class="sr-only" for="footer-email">Your email address</label><input id="footer-email" name="email" type="email" placeholder="Your email address" autocomplete="email" required><p class="field__error" data-error-for="footer-email" role="alert"></p><button type="submit" aria-label="Request a reply">Send <span aria-hidden="true">→</span></button></form></div>
-</div><p class="site-footer__base">&copy; <span data-year>2026</span> Saltwind Resort. All rights reserved.</p></div></footer>
-<!-- FOOTER END -->
-<div class="modal" id="checkout-modal" role="dialog" aria-modal="true" aria-labelledby="checkout-modal-t" hidden><div class="modal__box"><h2 id="checkout-modal-t">Check out</h2><p data-modal-text></p>
-<form method="post" data-demo><!-- {% csrf_token %} --><input type="hidden" name="record_id"><input type="hidden" name="action"><div class="modal__actions"><button type="button" class="btn btn--ghost" data-modal-close>Cancel</button><button type="submit" class="btn btn--primary">Confirm check-out</button></div></form></div></div>
-<script src="../static/js/main.js" defer></script>
-<script src="../static/js/navigation.js" defer></script>
-<script src="../static/js/interactions.js" defer></script>
-<script src="../static/js/forms.js" defer></script>
-<script src="../static/js/charts.js" defer></script>
-<script src="../static/js/animations.js" defer></script>
-<!-- {% block extra_js %}{% endblock %} -->
-</body></html>
+<div class="admin">
+  <aside class="sidebar guest-sidebar" data-sidebar aria-label="Guest navigation">
+    <a class="brand guest-brand" href="guest-dashboard.html"><img src="../static/img/logo.svg" alt="" width="38" height="38"><span><strong>Saltwind</strong><small>RESORT · GUEST</small></span></a>
+    <div class="guest-profile"><span class="guest-avatar" aria-hidden="true">G</span><span class="guest-profile__welcome">Welcome back,</span><strong>Guest</strong></div>
+    <h2>Your stay</h2>
+    <a href="guest-dashboard.html"><span class="nav-icon" aria-hidden="true">▦</span>Dashboard</a>
+    <a href="my-bookings.html"><span class="nav-icon" aria-hidden="true">▣</span>My Bookings</a>
+    <a href="guest-food-order.html"><span class="nav-icon" aria-hidden="true">♨</span>Order Food<span class="nav-new">Menu</span></a>
+    <a href="guest-services.html"><span class="nav-icon" aria-hidden="true">♧</span>Get Services</a>
+    <a href="guest-orders.html"><span class="nav-icon" aria-hidden="true">☷</span>My Orders</a>
+    <a href="bill.html" aria-current="page"><span class="nav-icon" aria-hidden="true">▤</span>My Bill</a>
+    <a href="login.html"><span class="nav-icon" aria-hidden="true">◉</span>My Profile</a>
+    <div class="guest-sidebar__logout"><a class="guest-logout" href="login.html"><span class="nav-icon" aria-hidden="true">↪</span>Log out</a></div>
+    <div class="guest-sidebar__photo" aria-hidden="true"><span>Your coastal escape</span></div>
+  </aside>
+  <div class="overlay" data-overlay></div>
+  <div class="admin__main">
+    <header class="topbar guest-topbar"><div class="row"><button class="sidebar-toggle" data-sidebar-toggle aria-expanded="false" aria-label="Open guest navigation">☰</button><span class="topbar__title">My Bill</span></div><div class="row"><a class="guest-notification" aria-label="View orders and notifications" href="guest-orders.html"><span aria-hidden="true">♧</span></a><span class="guest-date"><span aria-hidden="true">▦</span><span data-current-date></span></span></div></header>
+    <main id="main" class="admin__content">
+      <div class="container section section--tight">
+        <nav aria-label="Breadcrumb"><ol class="breadcrumb"><li><a href="guest-dashboard.html">Dashboard</a></li><li aria-current="page">My bill</li></ol></nav>
+        <div class="page-head"><div><span class="eyebrow">Current stay folio</span><h1>Bill for booking #<span data-bill-booking-id>1042</span></h1><div class="row"><span class="badge badge--confirmed">Booking confirmed</span><span class="badge badge--unpaid">Unpaid</span></div></div><div class="row"><button class="btn btn--ghost" data-print>Print bill</button><span class="field__hint">Checkout is handled by resort staff; this preview cannot finalize checkout.</span></div></div>
+        <div class="grid" data-split>
+          <div class="table-wrap"><table data-preview-folio><thead><tr><th>Item</th><th class="num">Qty</th><th class="num">Unit price</th><th class="num">Amount</th></tr></thead><tbody>
+            <tr><td>Deluxe Sea View, per night</td><td class="num">2</td><td class="num">4,000</td><td class="num">8,000</td></tr>
+            <tr><td>Fresh Fruit Bowl</td><td class="num">1</td><td class="num">200</td><td class="num">200</td></tr>
+            <tr><td>Chicken Biryani</td><td class="num">1</td><td class="num">300</td><td class="num">300</td></tr>
+            <tr><td>Swimming pool access (per guest-day)</td><td class="num">1</td><td class="num">300</td><td class="num">300</td></tr>
+          </tbody><tfoot><tr><th colspan="3" class="num">Current folio total (BDT)</th><th class="num" data-folio-total>8,800</th></tr></tfoot></table></div>
+          <aside class="card"><h2>Stay details</h2><dl class="summary"><dt>Room</dt><dd data-folio-room>Deluxe Sea View (204)</dd><dt>Check-in</dt><dd data-folio-checkin>10 Dec 2026</dd><dt>Check-out</dt><dd data-folio-checkout>12 Dec 2026</dd><dt>Guests</dt><dd data-folio-guests>2</dd><dt>Meals</dt><dd>Breakfast included in room rate</dd></dl></aside>
+        </div>
+        <section class="grid grid--3 folio-balance" aria-label="Folio balance"><article class="card"><span class="stat__label">Total bill</span><strong data-folio-total-summary>BDT 8,800</strong></article><article class="card"><span class="stat__label">Paid amount</span><strong data-folio-paid>BDT 0</strong></article><article class="card"><span class="stat__label">Remaining balance</span><strong data-folio-balance>BDT 8,800</strong></article></section>
+        <section class="portal-panel" data-pending-requests><h2>Pending request estimates</h2><div class="empty-state" data-pending-requests-empty><h3>No pending guest requests</h3><p>New food and service request estimates will appear here. They are not added to this folio until processed by resort staff.</p></div><div class="portal-grid" data-pending-requests-list></div></section>
+        <section class="portal-panel"><h2>Payment history</h2><div class="empty-state" data-payment-history><h3>No payments recorded</h3><p>This preview does not process or record payments.</p></div></section>
+      </div>
+    </main>
+  </div>
+</div>
+<script src="../static/js/main.js" defer></script><script src="../static/js/auth-preview.js" defer></script><script src="../static/js/navigation.js" defer></script><script src="../static/js/interactions.js" defer></script><script src="../static/js/guest-portal.js" defer></script><script src="../static/js/animations.js" defer></script>
+</body>
+</html>

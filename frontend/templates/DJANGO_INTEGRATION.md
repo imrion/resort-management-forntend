@@ -1,6 +1,77 @@
 # Django integration notes
 
-`templates/` contains Django-renderable copies of the existing HTML demo pages. The standalone previews in `pages/` remain unchanged. Leaf page filenames remain at the template root to preserve the existing integration contract and avoid unnecessary route/template lookup changes. Shared layouts and partials live in `public/`, `guest/`, `admin/`, and `components/` subdirectories.
+`templates/` contains Django-renderable copies of the existing HTML demo pages. The standalone previews in `pages/` remain separate from Django templates; the profile preview is shared through `pages/profile.html`. Leaf template filenames remain at the template root to preserve the existing integration contract and avoid unnecessary route/template lookup changes. Shared layouts and partials live in `public/`, `guest/`, `admin/`, and `components/` subdirectories.
+
+## Project Structure & File Organization Rules
+
+Treat the existing project tree and this document as the source of truth for all future phases. Before adding a file, inspect the tree, check for an existing file or reusable component, and choose the established destination for that file type. Do not invent folders or duplicate files without an architectural need.
+
+- Django templates belong in `templates/`. Keep existing leaf templates at the template root to preserve the documented lookup contract. Use the existing `public/`, `guest/`, and `admin/` base templates, and keep reusable partials in `templates/components/`.
+- CSS belongs in `static/css/`; extend an existing stylesheet when practical.
+- JavaScript belongs in `static/js/`; extend an existing module when practical.
+- Images, SVGs, icons, fonts, and other frontend assets belong under their appropriate existing `static/` asset directories.
+- Keep project documentation in its established documentation location, currently `templates/DJANGO_INTEGRATION.md`. Do not add duplicate documentation files.
+- Keep the project root for project-level configuration, dependency files, README, Git files, and other genuine root-level project files. Do not place HTML, CSS, JavaScript, or media assets there.
+- Before moving or renaming anything, inspect all references and preserve template lookup names, `{% extends %}`, `{% include %}`, `{% static %}`, CSS/JS URLs, and navigation paths. Do not reorganize existing templates without an approved architectural reason.
+
+### Current audited frontend tree
+
+The current project root contains only these three directories; it has no Django backend, project configuration, package manifest, or local font directory:
+
+```text
+frontend/
+├── pages/                         # 29 standalone HTML previews
+├── static/
+│   ├── css/                       # 9 stylesheets
+│   ├── img/                       # 6 local SVG assets
+│   └── js/                        # 11 vanilla JavaScript files
+└── templates/
+    ├── *.html                     # base.html plus 29 root-level leaf templates
+    ├── public/customer_base.html
+    ├── guest/guest_base.html
+    ├── admin/admin_base.html
+    ├── components/                # 5 shared partials
+    └── DJANGO_INTEGRATION.md
+```
+
+The current root-level leaf templates are `403.html`, `404.html`, `admin-bills.html`, `admin-booking-detail.html`, `admin-bookings.html`, `admin-customers.html`, `admin-dashboard.html`, `admin-food-form.html`, `admin-foods.html`, `admin-guest-requests.html`, `admin-room-form.html`, `admin-rooms.html`, `admin-service-form.html`, `admin-services.html`, `bill.html`, `booking.html`, `food-menu.html`, `guest-dashboard.html`, `guest-food-order.html`, `guest-orders.html`, `guest-profile.html`, `guest-services.html`, `index.html`, `login.html`, `my-bookings.html`, `profile.html`, `register.html`, `room-detail.html`, and `rooms.html`. Keep these filenames at the root of `templates/`; templates are rendered by their existing names, for example `guest-food-order.html`, while layouts and partials are addressed by relative template names such as `guest/guest_base.html` and `components/guest_sidebar.html`.
+
+The 29 standalone preview filenames in `pages/` are `403.html`, `404.html`, `admin-bills.html`, `admin-booking-detail.html`, `admin-bookings.html`, `admin-customer-form.html`, `admin-customers.html`, `admin-dashboard.html`, `admin-food-form.html`, `admin-foods.html`, `admin-guest-requests.html`, `admin-room-form.html`, `admin-rooms.html`, `admin-service-form.html`, `admin-services.html`, `bill.html`, `booking.html`, `food-menu.html`, `guest-dashboard.html`, `guest-food-order.html`, `guest-orders.html`, `guest-services.html`, `index.html`, `login.html`, `my-bookings.html`, `profile.html`, `register.html`, `room-detail.html`, and `rooms.html`.
+
+The separate static preview directory also contains `admin-customer-form.html`. There is no corresponding leaf template in `templates/`; the customer-list form link instead targets the namespaced Django admin URL `admin:accounts_user_add_customer`. Do not infer or create a frontend template for it without changing that integration deliberately.
+
+The current local image assets are `hero.svg`, `logo.svg`, and `room-1.svg` through `room-4.svg` in `static/img/`. The base template and page templates refer to local assets with Django `{% static '...' %}` paths. `home.css` uses the relative CSS URL `../img/hero.svg`; keep that relative path valid from `static/css/` if assets are changed.
+
+### Existing CSS and JavaScript files
+
+Extend these existing files before adding new ones where their responsibility fits:
+
+| Location | Existing responsibility |
+| --- | --- |
+| `static/css/variables.css` | Color, typography, spacing, radius, shadow, glass, motion tokens; reduced-motion rule |
+| `static/css/base.css` | Reset, page defaults, layout primitives, global accessibility/loading styles |
+| `static/css/components.css` | Shared cards, buttons, badges, tables, dropdowns, alerts, and modal components |
+| `static/css/forms.css` | Form fields, validation feedback, booking/auth form layout |
+| `static/css/home.css` | Public resort pages and public dining/booking presentation |
+| `static/css/dashboard.css` | Dashboard shell, sidebar, topbar, admin layout and widgets |
+| `static/css/guest-portal.css` | Guest portal, ordering, service, and guest-specific surfaces |
+| `static/css/profile.css` | Shared profile page and editor presentation |
+| `static/css/responsive.css` | Responsive navigation, grids, sidebar, and layout overrides |
+| `static/js/main.js` | Shared helpers, date/year updates, query-string form prefill, page transition loader |
+| `static/js/navigation.js` | Mobile nav, admin/guest sidebar, dropdowns, active link state |
+| `static/js/interactions.js` | Public/admin interactions: modals, table filters, room filters, dining pagination, print and alerts |
+| `static/js/forms.js` | Client validation, booking estimate, `data-demo` preview interception |
+| `static/js/charts.js` | Dashboard SVG charts |
+| `static/js/guest-portal.js` | Guest food/service/order browser preview interactions |
+| `static/js/profile.js` | Local profile preview editor |
+| `static/js/auth-preview.js` | Isolated static-page mock authentication and navigation behavior |
+| `static/js/animations.js` | Shared animation and page-entry behavior |
+| `static/js/editorial-scroll.js` | Public editorial scroll interaction |
+| `static/js/service-carousel.js` | Public services carousel |
+
+The shared base loads `variables.css`, `base.css`, `components.css`, and `forms.css`, then common scripts `main.js`, `auth-preview.js`, `navigation.js`, and `animations.js`. Layout bases add their own shared CSS and guest script. Leaf templates add page-specific files through blocks. Google Fonts are loaded from the external Google Fonts stylesheet in `base.html`; no local font files currently exist.
+
+The shared token file defines the current navy, sea, gold, cyan, text, radius, spacing, shadow, and glass values. Headings use Cormorant Garamond and body text uses DM Sans. Public site styling comes from `home.css`; dashboard shell styling comes from `dashboard.css`; guest-specific portal styling comes from `guest-portal.css`. Reuse these tokens and layout styles when extending a matching area instead of introducing a parallel design system.
 
 Templates use inheritance from `base.html`, named `{% url %}` links, `{% static %}` asset paths, and CSRF tokens on POST forms. Existing `data-demo` forms remain browser previews; they do not persist to a database. `forms.js` continues to intercept only forms marked with `data-demo`; remove that marker when a form is connected to a real Django POST view.
 
@@ -23,7 +94,7 @@ Set `STATICFILES_DIRS` to the frontend `static/` directory and keep `django.cont
 STATICFILES_DIRS = [BASE_DIR / "frontend" / "static"]
 ```
 
-The reusable sidebar partials use `request.resolver_match.url_name` for active navigation. Enable Django's request context processor in the template backend context processors.
+The reusable sidebar partials use `request.resolver_match.url_name` for active navigation. Enable Django's request context processor in the template backend context processors. The visitor/user/active guest navigation in Django-rendered pages is server-rendered from `request.user.is_authenticated` and the `has_active_stay` boolean described below.
 
 ## Template layout
 
@@ -31,10 +102,28 @@ The reusable sidebar partials use `request.resolver_match.url_name` for active n
 - `public/customer_base.html`: public navbar, content, footer.
 - `guest/guest_base.html`: guest sidebar, topbar, and content shell.
 - `admin/admin_base.html`: admin sidebar, topbar, and content shell.
-- `components/`: shared navbar, footer, guest sidebar, and admin sidebar.
+- `components/`: shared navbar, footer, guest sidebar, admin sidebar, and shared profile content.
 - Root level leaf templates extend the relevant layout; filenames are retained for compatibility.
 
-Page-specific styles and scripts load through `page_css` and `extra_js` blocks. Public dining remains `food-menu.html` / `food_menu`; authenticated food ordering uses `guest-food-order.html` / `guest_food_order`.
+Page-specific styles load through the `page_css` block in each layout. Public and admin leaf scripts use `extra_js`; the guest base already loads `guest-portal.js` in its `extra_js` block and offers `guest_extra_js` for additional guest page scripts. `extra_css` is also available from the common base for document-wide additions. This avoids loading the same shared file again from a leaf. Public dining remains `food-menu.html` / `food_menu`; authenticated food ordering uses `guest-food-order.html` / `guest_food_order`.
+
+## Authentication state and navigation
+
+The frontend has no Django backend in this repository. Standalone pages under `pages/` provide an isolated browser-only preview in `static/js/auth-preview.js`; it runs only on pages marked `data-auth-preview`. The mock session is tab-scoped in `sessionStorage`, mock stay examples are stored separately from the session in `localStorage`, and logout clears only the mock session and pending login intent. Mock data is not authentication, authorization, or resort account data. The profile preview can update only the mock session in the current tab.
+
+In Django-rendered pages, the public navbar expects `user.is_authenticated` and `has_active_stay`. The backend should compute `has_active_stay` from at least one eligible Stay whose stay status is `CHECKED_IN`. Do not infer it from a Booking with status `CONFIRMED`. The navbar then shows Login/Register for visitors, a profile menu for registered users, and the Guest Dashboard link only for an active guest. The guest base and its routes must be protected by backend authorization independently of template visibility.
+
+The `guest_profile` route must accept any authenticated customer, including a registered user without an active stay. Its view can render `profile.html` for a registered user and `guest-profile.html` for an active guest so each uses the appropriate shared layout. Both pages include the same `components/profile_content.html`. The view should supply only the authenticated user's own profile context. `profile_phone` is an optional view context value; this frontend does not assume a user model field for phone.
+
+## Login redirects and profile updates
+
+For Django login, honor a safe same-site `next` parameter. If none is supplied, send the user to the public homepage after login. A visitor sent to login from a booking action should return to the original booking URL, including its selected `room` query parameter. Booking views must require authentication and redirect to login with that return URL when needed.
+
+The static preview accepts any non-empty login credentials and offers separate Registered User and Active Guest scenarios. Its Active Guest example has a `CHECKED_IN` stay alongside a future confirmed booking to keep booking status and stay status distinct. The profile Edit, Save preview, Cancel, and Logout controls operate only in that mock preview. They do not update a Django user. A production profile update requires a CSRF-protected backend form/view and server-side validation; no update endpoint is assumed here.
+
+## Guest access and authorization requirements
+
+Backend views must require login for My Bookings and My Profile, and require both login and an eligible checked-in stay for Guest Dashboard, guest food ordering, guest services, guest orders, and the active guest bill. A user with only confirmed future bookings remains a registered user. For users with multiple stays, keep Guest Portal access while at least one eligible stay remains checked in. Do not trust the mock preview, client storage, hidden navigation, or template conditions as an authorization control.
 
 ## URL name contract used by templates
 
@@ -51,23 +140,25 @@ Create these named URL patterns, or adapt the template tags to the backend's exi
 | My bookings | `my_bookings` |
 | Bill details | `bill_detail` |
 | Login / register / logout | `login`, `register`, `logout` |
+| Password reset link | `password_reset` |
 | Admin dashboard | `admin_dashboard` |
 | Admin room list / form | `admin_room_list`, `admin_room_form` |
 | Admin food list / form | `admin_food_list`, `admin_food_form` |
 | Admin service list / form | `admin_service_list`, `admin_service_form` |
 | Admin booking list / details | `admin_booking_list`, `admin_booking_detail` |
 | Admin bills / customers | `admin_bill_list`, `admin_customer_list` |
+| Add customer (Django admin) | `admin:accounts_user_add_customer` (namespaced Django admin route) |
 | Guest dashboard | `guest_dashboard` |
 | Guest services / orders / profile | `guest_services`, `guest_orders`, `guest_profile` |
 | Admin guest requests | `admin_guest_requests` |
 
-No Django `urls.py`, views, authentication logic, or backend project are present in this frontend repository. The `guest_food_order` name is a documented integration contract, not a working backend route until added server-side. The guest profile URL is also only a navigation integration point; there is no profile page here.
+No Django `urls.py`, views, authentication logic, or backend project are present in this frontend repository. The `guest_food_order` name is a documented integration contract, not a working backend route until added server-side. `guest_profile` is an existing route contract; its view must support both registered users and active guests and select the appropriate profile layout.
 
 ## Backend integration requirements
 
 The templates remain demo screens: sample menu/table values are HTML, not model loops. Connect forms to views that validate and persist requests; replace samples with scoped backend context before live use. Admin row actions need object IDs and action-specific endpoints. Protect admin routes and scope guest bookings, orders, services, and billing data to the authenticated guest.
 
-Configure successful guest login to land on the guest dashboard through the backend's existing login flow; retain role-aware admin routing. The guest food order basket currently stores a browser-only preview. Add an authenticated guest-scoped POST view that validates availability and ownership, enforces the non-cancellation rule server-side, records order history, and exposes it to role-protected admin request management. Approval and department fulfillment must remain distinct. Do not infer payment or refund behavior from the frontend.
+Configure login to honor a safe `next` destination and otherwise return the user to the public homepage. A user must not be sent to the Guest Dashboard just because they authenticated; active stay eligibility is a separate backend check. Retain the backend's role-aware admin routing. The guest food order basket currently stores a browser-only preview. Add an authenticated guest-scoped POST view that validates availability and ownership, enforces the non-cancellation rule server-side, records order history, and exposes it to role-protected admin request management. Approval and department fulfillment must remain distinct. Do not infer payment or refund behavior from the frontend.
 
 Service requests require equivalent authenticated POST and guest-scoped history views. Populate the guest bill from the current stay's folio, including line-item dates and amounts, payment history, paid amount, and remaining balance. This frontend does not create or alter charges.
 

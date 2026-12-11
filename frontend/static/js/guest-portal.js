@@ -2,12 +2,119 @@
 (() => {
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
-  const read = key => { try { return JSON.parse(localStorage.getItem(key) || '[]'); } catch { return []; } };
-  const write = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); return true; } catch { return false; } };
+  const STORE_KEY = 'saltwind.guest.portal.preview.v1';
+  const accountId = (() => {
+    const user = window.RMSAuthPreview?.getState?.().user;
+    return String(user?.username || user?.email || 'demo-guest').trim().toLowerCase();
+  })();
+  const readStore = () => { try { return JSON.parse(localStorage.getItem(STORE_KEY) || '{}'); } catch { return {}; } };
+  const read = collection => {
+    const store = readStore();
+    return Array.isArray(store[accountId]?.[collection]) ? store[accountId][collection] : [];
+  };
+  const write = (collection, value) => {
+    try {
+      const store = readStore();
+      store[accountId] = { ...(store[accountId] || {}), [collection]: value };
+      localStorage.setItem(STORE_KEY, JSON.stringify(store));
+      return true;
+    } catch { return false; }
+  };
   const money = n => `BDT ${Number(n || 0).toLocaleString('en-BD')}`;
-  const dateText = value => value ? new Date(value).toLocaleString() : 'Date not recorded';
+  const dateText = value => {
+    if (!value) return 'Date not recorded';
+    const parsed = new Date(value);
+    return Number.isNaN(parsed.getTime()) ? 'Date not recorded' : parsed.toLocaleString(undefined, { dateStyle:'medium', timeStyle:'short' });
+  };
   const today = $('[data-current-date]');
   if (today) today.textContent = new Intl.DateTimeFormat(undefined, { dateStyle: 'full' }).format(new Date());
+
+  // Django pages receive server context later; browser-only preview behavior stays isolated here.
+  if (!document.body.hasAttribute('data-auth-preview')) return;
+  const BOOKING = { id:'1042', room:'Deluxe Sea View', roomNumber:'204', checkIn:'10 Dec 2026', checkOut:'12 Dec 2026', status:'Confirmed', guests:2, total:8800 };
+  const FOLIO = { total:8800, paid:0, balance:8800 };
+  const ordersNow = () => read('orders');
+  const servicesNow = () => read('services');
+
+  // The same preview booking and folio are reflected on every relevant page.
+  const bookingRow = $('[data-booking-preview="1042"]');
+  if (bookingRow) {
+    const cells = bookingRow.cells;
+    if (cells.length >= 5) {
+      cells[0].textContent = `#${BOOKING.id}`;
+      cells[1].textContent = `${BOOKING.room} (${BOOKING.roomNumber})`;
+      cells[2].textContent = `${BOOKING.checkIn.replace(' 2026','')} – ${BOOKING.checkOut.replace(' 2026','')}`;
+      const badge = $('.badge', cells[3]);
+      if (badge) { badge.textContent = BOOKING.status; badge.className = 'badge badge--confirmed'; }
+      cells[4].textContent = money(BOOKING.total);
+      const billLink = $('a[href*="bill"]', cells[5] || bookingRow);
+      if (billLink && !window.RMSAuthPreview?.getState?.().hasActiveStay) billLink.hidden = true;
+    }
+  }
+  const billId = $('[data-bill-booking-id]');
+  if (billId) {
+    $$('[data-bill-booking-id]').forEach(node => { node.textContent = BOOKING.id; });
+    $('[data-folio-room]') && ($('[data-folio-room]').textContent = `${BOOKING.room} (${BOOKING.roomNumber})`);
+    $('[data-folio-checkin]') && ($('[data-folio-checkin]').textContent = BOOKING.checkIn);
+    $('[data-folio-checkout]') && ($('[data-folio-checkout]').textContent = BOOKING.checkOut);
+    $('[data-folio-guests]') && ($('[data-folio-guests]').textContent = String(BOOKING.guests));
+    $('[data-folio-total]') && ($('[data-folio-total]').textContent = Number(FOLIO.total).toLocaleString('en-BD'));
+    $('[data-folio-total-summary]') && ($('[data-folio-total-summary]').textContent = money(FOLIO.total));
+    $('[data-folio-paid]') && ($('[data-folio-paid]').textContent = money(FOLIO.paid));
+    $('[data-folio-balance]') && ($('[data-folio-balance]').textContent = money(FOLIO.balance));
+    const requests = [...ordersNow(), ...servicesNow()];
+    const list = $('[data-pending-requests-list]'), empty = $('[data-pending-requests-empty]');
+    if (list && empty) {
+      list.replaceChildren();
+      empty.hidden = requests.length > 0;
+      requests.forEach(request => {
+        const card = document.createElement('article'); card.className = 'request-card';
+        const heading = document.createElement('h3'); heading.textContent = `${request.type} · ${request.name || request.items?.map(item => item.name).join(', ') || request.id}`;
+        const details = document.createElement('p'); details.textContent = request.type === 'Food' ? request.items.map(item => `${item.name} × ${item.quantity}`).join(', ') : `${request.quantity} × ${request.name}`;
+        const estimate = document.createElement('strong'); estimate.textContent = `Estimate ${money(request.total)}`;
+        const status = document.createElement('span'); status.className = 'badge badge--pending'; status.textContent = 'Preview · Pending';
+        card.append(heading, details, estimate, status); list.append(card);
+      });
+    }
+  }
+
+  const dashboardStats = $$('.guest-stats .guest-stat');
+  if (dashboardStats.length >= 4) {
+    const latestOrder = ordersNow()[0], services = servicesNow();
+    const values = [
+      ['Checked in', `Room ${BOOKING.roomNumber}`],
+      [money(FOLIO.total), 'View current folio'],
+      [latestOrder?.items?.map(item => item.name).join(', ') || 'No recent orders', latestOrder ? money(latestOrder.total) : 'Place your first order'],
+      [`${services.length} Pending`, services.length ? 'Preview requests' : 'No pending requests']
+    ];
+    dashboardStats.forEach((card, index) => {
+      const value = $('.stat__value', card), note = $('.stat__note', card);
+      if (value) value.textContent = values[index][0];
+      if (note) note.textContent = values[index][1];
+    });
+    const stayValues = $$('.guest-stay__body .summary dd');
+    [ `${BOOKING.room} (${BOOKING.roomNumber})`, BOOKING.checkIn, BOOKING.checkOut, 'Checked in' ].forEach((value, index) => { if (stayValues[index]) stayValues[index].textContent = value; });
+    const activity = $('.guest-activity .empty-state');
+    if (activity) {
+      const events = [
+        { date:new Date(`${BOOKING.checkIn} 12:00:00`), title:'Current stay checked in', detail:`Booking #${BOOKING.id} · Room ${BOOKING.roomNumber}` },
+        ...ordersNow().map(order => ({ date:new Date(order.date), title:'Food order placed', detail:`${order.items.map(item => `${item.name} × ${item.quantity}`).join(', ')} · ${money(order.total)}` })),
+        ...servicesNow().map(service => ({ date:new Date(service.date), title:'Service request submitted', detail:`${service.name} · Estimate ${money(service.total)}` }))
+      ].sort((a,b) => b.date - a.date);
+      activity.replaceChildren();
+      if (!events.length) { activity.className='empty-state'; activity.innerHTML='<h3>No recent activity</h3><p>New booking and request updates will appear here.</p>'; }
+      else {
+        activity.className='portal-grid';
+        events.slice(0,5).forEach(event => {
+          const row=document.createElement('article'); row.className='request-card';
+          const title=document.createElement('strong'); title.textContent=event.title;
+          const detail=document.createElement('p'); detail.textContent=event.detail;
+          const when=document.createElement('time'); when.textContent=Number.isNaN(event.date.getTime())?'Date not recorded':event.date.toLocaleString();
+          row.append(title,detail,when); activity.append(row);
+        });
+      }
+    }
+  }
 
   // Guest ordering uses the existing menu cards and keeps all browser-only behavior labeled as a preview.
   const foodPortal = $('[data-food-portal]');
@@ -122,9 +229,10 @@
       if(!items.length||!$('[data-policy-agree]',foodPortal).checked)return;
       const total=items.reduce((sum,item)=>sum+item.price*item.quantity,0);
       const order={id:`PREVIEW-${Date.now()}`,date:new Date().toISOString(),items,total,status:'Pending',type:'Food'};
-      if(!write('saltwind_guest_orders',[order,...read('saltwind_guest_orders')])){$('[data-cart-feedback]',foodPortal).textContent='Could not save the browser preview. The order was not sent.';return;}
+      if(!write('orders',[order,...ordersNow()])){$('[data-cart-feedback]',foodPortal).textContent='Could not save the browser preview. The order was not sent.';return;}
       basket.clear();$('[data-policy-agree]',foodPortal).checked=false;renderCart();
       $('[data-cart-feedback]',foodPortal).textContent='Preview only: this order is saved in this browser and has not been sent to resort staff.';
+      window.RMS?.toast?.('Preview order saved. It is not sent to resort staff.','info');
     });
     applyFilters();renderCart();
   }
@@ -145,27 +253,42 @@
       event.preventDefault(); if (!selectedService || !serviceForm.reportValidity()) return;
       const values = new FormData(serviceForm);
       const request = { id: `SERVICE-${Date.now()}`, date: new Date().toISOString(), type: 'Service', name: selectedService.name, quantity: Number(values.get('quantity')), total: selectedService.price * Number(values.get('quantity')), preferredDate: values.get('date'), preferredTime: values.get('time'), instructions: values.get('instructions'), status: 'Pending' };
-      const key = 'saltwind_guest_services';
-      if (!write(key, [request, ...read(key)])) { RMS.toast('This browser could not save the preview. No request was sent.', 'info'); return; }
-      serviceForm.reset(); servicePanel.hidden = true; selectedService = null; renderServiceHistory(); RMS.toast('Preview saved in this browser only. It was not sent to resort staff.', 'info');
+      if (!write('services', [request, ...servicesNow()])) { window.RMS?.toast?.('This browser could not save the preview. No request was sent.', 'info'); return; }
+      serviceForm.reset(); servicePanel.hidden = true; selectedService = null; renderServiceHistory(); window.RMS?.toast?.('Preview saved in this browser only. It was not sent to resort staff.', 'info');
     });
   }
   function renderServiceHistory() {
     const root = $('[data-service-history]'); if (!root) return;
-    const rows = read('saltwind_guest_services'); root.replaceChildren();
+    const rows = servicesNow(); root.replaceChildren();
     if (!rows.length) { root.className = 'empty-state'; root.innerHTML = '<h3>No service requests recorded</h3><p>Submitted demo requests appear here for this browser session only.</p>'; return; }
-    root.className = 'portal-grid'; rows.forEach(x => { const card = document.createElement('article'); card.className = 'request-card'; card.innerHTML = `<div class="request-card__meta"><strong></strong><span class="badge badge--pending">Preview · Pending</span></div><p></p><p class="muted"></p>`; $('strong', card).textContent = x.name; card.querySelector('p').textContent = `${x.quantity} × ${money(x.total / x.quantity)}`; card.querySelectorAll('p')[1].textContent = `${dateText(x.date)} · Estimate ${money(x.total)}`; root.append(card); });
+    root.className = 'portal-grid'; rows.forEach(x => {
+      const card = document.createElement('article'); card.className = 'request-card';
+      const meta = document.createElement('div'); meta.className='request-card__meta';
+      const title=document.createElement('strong'); title.textContent=x.name;
+      const badge=document.createElement('span'); badge.className='badge badge--pending'; badge.textContent='Preview · Pending'; meta.append(title,badge);
+      const quantity=document.createElement('p'); quantity.textContent=`${x.quantity} × ${money(x.total / x.quantity)}`;
+      const date=document.createElement('p'); date.className='muted'; date.textContent=`Requested ${dateText(x.date)} · Estimate ${money(x.total)}`;
+      card.append(meta,quantity,date);
+      if (x.preferredDate || x.preferredTime) { const schedule=document.createElement('p'); schedule.textContent=`Preferred: ${x.preferredDate || 'date flexible'}${x.preferredTime ? ` at ${x.preferredTime}` : ''}`; card.append(schedule); }
+      if (x.instructions) { const note=document.createElement('p'); note.textContent=`Instructions: ${x.instructions}`; card.append(note); }
+      root.append(card);
+    });
   }
   renderServiceHistory();
 
   // Orders page shows only the local preview and clearly labels its source.
-  const ordersRoot = $('[data-orders-list]');
-  if (ordersRoot) {
-    const orders = read('saltwind_guest_orders');
-    if (orders.length) {
-      $('[data-orders-empty]')?.setAttribute('hidden', ''); $('[data-orders-history]')?.setAttribute('hidden', '');
-      ordersRoot.innerHTML = '<p class="portal-note">Browser preview orders only; they are not on the resort system.</p>';
-      orders.forEach(order => {
+  function renderOrders() {
+    const ordersRoot = $('[data-orders-list]');
+    if (!ordersRoot) return;
+    const orders = ordersNow();
+    const current = orders.filter(order => !['Delivered','Rejected'].includes(order.status));
+    const history = orders.filter(order => ['Delivered','Rejected'].includes(order.status));
+    const currentEmpty = $('[data-orders-empty]'), historyRoot = $('[data-orders-history]');
+    currentEmpty && (currentEmpty.hidden = current.length > 0);
+    ordersRoot.replaceChildren();
+    if (current.length) {
+      const note=document.createElement('p'); note.className='portal-note'; note.textContent='Browser preview orders only; they are not on the resort system.'; ordersRoot.append(note);
+      current.forEach(order => {
         const card = document.createElement('article'); card.className = 'request-card';
         const title = document.createElement('h3'); title.textContent = `${order.type} · ${order.id}`;
         const badge = document.createElement('span'); badge.className = 'badge badge--pending'; badge.textContent = 'Preview · Pending';
@@ -176,5 +299,21 @@
         card.append(title, badge, date, details, total, note); ordersRoot.append(card);
       });
     }
+    if (historyRoot) {
+      historyRoot.replaceChildren();
+      if (!history.length) { historyRoot.className='empty-state'; historyRoot.innerHTML='<h3>No order history available</h3><p>Completed or rejected orders will appear here when the resort system provides them.</p>'; }
+      else {
+        historyRoot.className='portal-grid';
+        history.forEach(order => {
+          const card=document.createElement('article'); card.className='request-card';
+          const title=document.createElement('h3'); title.textContent=`Food · ${order.id}`;
+          const status=document.createElement('span'); status.className=`badge ${order.status==='Rejected'?'badge--rejected':'badge--paid'}`; status.textContent=order.status;
+          const detail=document.createElement('p'); detail.textContent=order.items.map(item=>`${item.name} × ${item.quantity}`).join(', ');
+          const amount=document.createElement('strong'); amount.textContent=money(order.total);
+          card.append(title,status,detail,amount); historyRoot.append(card);
+        });
+      }
+    }
   }
+  renderOrders();
 })();

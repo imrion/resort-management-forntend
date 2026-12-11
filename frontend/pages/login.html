@@ -10,7 +10,7 @@
 <link rel="stylesheet" href="../static/css/home.css">
 <link rel="stylesheet" href="../static/css/responsive.css">
 <!-- {% block extra_css %}{% endblock %} -->
-</head><body><div class="page-loader" role="status" aria-live="polite" aria-label="Loading page" aria-hidden="true"><div class="page-loader__panel"><span class="page-loader__symbol" aria-hidden="true"></span><span class="page-loader__brand">Saltwind Resort</span><span class="page-loader__message">One moment, please</span><span class="page-loader__progress" aria-hidden="true"><i></i></span></div></div>
+</head><body data-auth-preview><div class="page-loader" role="status" aria-live="polite" aria-label="Loading page" aria-hidden="true"><div class="page-loader__panel"><span class="page-loader__symbol" aria-hidden="true"></span><span class="page-loader__brand">Saltwind Resort</span><span class="page-loader__message">One moment, please</span><span class="page-loader__progress" aria-hidden="true"><i></i></span></div></div>
 <a class="skip" href="#main">Skip to content</a>
 <!-- NAVBAR START ({% include 'components/navbar.html' %}) -->
 <header class="site-header"><div class="container site-header__in">
@@ -26,7 +26,7 @@
 <!-- CONTENT START ({% block content %}) -->
 <div class="auth"><div class="auth__art"><h1>Welcome back.</h1><p>Log in to see your bookings and bills.</p></div>
 <div class="auth__form"><h2>Log in</h2><div class="alert alert--error" role="alert" data-form-error hidden><p>The username or password is incorrect. Check both and try again.</p></div>
-<form method="post" data-validate data-demo><!-- {% csrf_token %} --><div class="field "><label for="username">Username</label><input id="username" name="username" type="text" required autocomplete="username"><p class="field__error" data-error-for="username" role="alert"></p></div><div class="field "><label for="password">Password</label><input id="password" name="password" type="password" required autocomplete="current-password"><p class="field__error" data-error-for="password" role="alert"></p></div><p class="auth__forgot"><a href="/accounts/password-reset/">Forgot your password?</a></p><button class="btn btn--primary btn--block" type="submit">Log in</button></form><p class="muted">New here? <a href="register.html">Create an account</a></p></div></div>
+<form method="post" data-validate data-demo data-mock-login><!-- {% csrf_token %} --><div class="field "><label for="username">Username</label><input id="username" name="username" type="text" required autocomplete="username"><p class="field__error" data-error-for="username" role="alert"></p></div><div class="field "><label for="password">Password</label><input id="password" name="password" type="password" required autocomplete="current-password"><p class="field__error" data-error-for="password" role="alert"></p></div><div class="field mock-auth-choice"><label for="mock-account-state">Preview account type</label><select id="mock-account-state" name="mock_account_state"><option value="registered">Registered user · no checked-in stay</option><option value="active-guest">Active guest · checked-in stay</option></select><p class="field__hint">Local mock preview only. Any non-empty username and password will continue.</p></div><p class="auth__forgot"><a href="/accounts/password-reset/">Forgot your password?</a></p><button class="btn btn--primary btn--block" type="submit">Log in</button></form><p class="muted">New here? <a href="register.html">Create an account</a></p></div></div>
 <!-- CONTENT END -->
 </main>
 <!-- FOOTER START ({% include 'components/footer.html' %}) -->
@@ -38,6 +38,7 @@
 <!-- FOOTER END -->
 
 <script src="../static/js/main.js" defer></script>
+<script src="../static/js/auth-preview.js" defer></script>
 <script src="../static/js/navigation.js" defer></script>
 <script src="../static/js/interactions.js" defer></script>
 <script src="../static/js/forms.js" defer></script>

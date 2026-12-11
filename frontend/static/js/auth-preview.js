@@ -1,0 +1,168 @@
+/* Isolated, tab-scoped authentication preview. It is not an authorization layer. */
+(() => {
+  if (!document.body.hasAttribute('data-auth-preview')) return;
+
+  const SESSION_KEY = 'saltwind.auth-preview.session.v1';
+  const STAYS_KEY = 'saltwind.auth-preview.stays.v1';
+  const INTENT_KEY = 'saltwind.auth-preview.intent.v1';
+  const read = (storage, key, fallback) => {
+    try { return JSON.parse(storage.getItem(key)) ?? fallback; } catch { return fallback; }
+  };
+  const write = (storage, key, value) => {
+    try { storage.setItem(key, JSON.stringify(value)); return true; } catch { return false; }
+  };
+  const normalized = value => String(value || '').trim().toLowerCase();
+  const accountKey = user => normalized(user?.username || user?.email || 'demo-guest');
+  const readSession = () => read(sessionStorage, SESSION_KEY, null);
+  const readStays = user => {
+    const all = read(localStorage, STAYS_KEY, {});
+    if (Array.isArray(all[accountKey(user)])) return all[accountKey(user)];
+    return [{ id:'preview-confirmed-1', bookingStatus:'CONFIRMED', stayStatus:'UPCOMING', room:'204' }];
+  };
+  const saveStays = (user, stays) => {
+    const all = read(localStorage, STAYS_KEY, {});
+    all[accountKey(user)] = stays;
+    write(localStorage, STAYS_KEY, all);
+  };
+  const state = () => {
+    const session = readSession();
+    if (!session?.isAuthenticated || !session.user) return { isAuthenticated:false, user:null, stays:[], activeStays:[], hasActiveStay:false };
+    const stays = readStays(session.user);
+    const activeStays = stays.filter(stay => stay.stayStatus === 'CHECKED_IN' && stay.eligible !== false);
+    return { ...session, stays, activeStays, hasActiveStay:activeStays.length > 0 };
+  };
+  const safeNext = value => {
+    if (!value) return '';
+    try {
+      const target = new URL(value, location.href);
+      if (target.origin !== location.origin || !target.pathname.startsWith(location.pathname.slice(0, location.pathname.lastIndexOf('/') + 1)) || !target.pathname.endsWith('.html')) return '';
+      return `${target.pathname.split('/').pop()}${target.search}${target.hash}`;
+    } catch { return ''; }
+  };
+  const nav = document.querySelector('[data-nav]');
+  const toast = (message, type='info') => window.RMS?.toast(message, type);
+  const go = (path, message='') => {
+    if (message) { try { sessionStorage.setItem('saltwind.auth-preview.notice.v1', message); } catch {} }
+    location.assign(path);
+  };
+  const initials = name => String(name || 'G').trim().split(/\s+/).slice(0,2).map(part => part.charAt(0)).join('').toUpperCase() || 'G';
+
+  function renderNavbar(current) {
+    if (!nav) return;
+    nav.querySelectorAll('a').forEach(link => {
+      if (link.textContent.trim().toLowerCase() === 'my bookings') link.remove();
+      if (link.textContent.trim().toLowerCase() === 'guest dashboard') link.remove();
+    });
+    nav.querySelector('[data-auth-profile]')?.remove();
+    let authArea = nav.querySelector('.site-nav__auth');
+    if (!current.isAuthenticated) {
+      if (!authArea) {
+        authArea = document.createElement('span'); authArea.className='site-nav__auth';
+        const book=nav.querySelector('.nav-book'); nav.insertBefore(authArea,book || null);
+      }
+      authArea.hidden=false;
+      authArea.replaceChildren();
+      [['Log in','login.html','btn btn--ghost btn--sm'],['Create account','register.html','btn btn--primary btn--sm']].forEach(([label,href,klass])=>{
+        const a=document.createElement('a'); a.className=klass; a.href=href; a.textContent=label; authArea.append(a);
+      });
+      return;
+    }
+    authArea?.remove();
+    if (current.hasActiveStay) {
+      const guest=document.createElement('a'); guest.href='guest-dashboard.html'; guest.textContent='Guest Dashboard'; guest.dataset.authGuestLink='';
+      const book=nav.querySelector('.nav-book'); nav.insertBefore(guest,book || null);
+    }
+    const wrapper=document.createElement('div'); wrapper.className='dropdown profile-menu'; wrapper.dataset.authProfile='';
+    const button=document.createElement('button'); button.type='button'; button.className='dropdown__btn profile-menu__button'; button.setAttribute('aria-expanded','false'); button.setAttribute('aria-haspopup','true');
+    const avatar=document.createElement('span'); avatar.className='profile-menu__avatar'; avatar.setAttribute('aria-hidden','true'); avatar.textContent=initials(current.user.fullName);
+    const label=document.createElement('span'); label.textContent='Account'; button.append(avatar,label);
+    const menu=document.createElement('div'); menu.className='dropdown__menu'; menu.setAttribute('aria-label','Account menu');
+    const preview=document.createElement('p'); preview.className='profile-menu__preview'; preview.textContent='Mock preview session'; menu.append(preview);
+    [['My Profile','profile.html'],['My Bookings','my-bookings.html']].forEach(([text,href])=>{ const a=document.createElement('a');a.href=href;a.textContent=text;menu.append(a); });
+    const logout=document.createElement('button'); logout.type='button';logout.className='dropdown__link';logout.dataset.mockLogout='';logout.textContent='Log out';menu.append(logout);
+    wrapper.append(button,menu); const book=nav.querySelector('.nav-book');nav.insertBefore(wrapper,book || null);
+    button.addEventListener('click',event=>{event.stopPropagation();const open=wrapper.classList.toggle('is-open');button.setAttribute('aria-expanded',String(open));});
+    document.addEventListener('click',event=>{if(!wrapper.contains(event.target)){wrapper.classList.remove('is-open');button.setAttribute('aria-expanded','false');}});
+    document.addEventListener('keydown',event=>{if(event.key==='Escape'){wrapper.classList.remove('is-open');button.setAttribute('aria-expanded','false');}});
+  }
+
+  function setLogin(user, mode) {
+    const stays = mode === 'active-guest'
+      ? [
+          { id:'1018', bookingId:'1018', bookingStatus:'COMPLETED', stayStatus:'CHECKED_OUT', room:'112', checkIn:'2026-11-02', checkOut:'2026-11-04' },
+          { id:'1042', bookingId:'1042', bookingStatus:'CONFIRMED', stayStatus:'CHECKED_IN', room:'204', checkIn:'2026-12-10', checkOut:'2026-12-12', eligible:true }
+        ]
+      : [{ id:'1042', bookingId:'1042', bookingStatus:'CONFIRMED', stayStatus:'UPCOMING', room:'204', checkIn:'2026-12-10', checkOut:'2026-12-12' }];
+    saveStays(user,stays);
+    write(sessionStorage,SESSION_KEY,{isAuthenticated:true,user,startedAt:new Date().toISOString()});
+  }
+  function logout() {
+    sessionStorage.removeItem(SESSION_KEY);
+    sessionStorage.removeItem(INTENT_KEY);
+    go('index.html','You are signed out of the mock preview.');
+  }
+  window.RMSAuthPreview = {
+    getState:state,
+    hasActiveStay:() => state().hasActiveStay,
+    updateProfile(changes) { const current=state(); if(!current.isAuthenticated)return false; const user={...current.user,...changes}; return write(sessionStorage,SESSION_KEY,{...readSession(),user}); },
+    logout
+  };
+
+  const current=state();
+  renderNavbar(current);
+  const notice=read(sessionStorage,'saltwind.auth-preview.notice.v1','');
+  if(notice){sessionStorage.removeItem('saltwind.auth-preview.notice.v1');setTimeout(()=>toast(notice),80);}
+  const path=location.pathname.split('/').pop().toLowerCase();
+  const guestOnly=new Set(['guest-dashboard.html','guest-food-order.html','guest-services.html','guest-orders.html','bill.html']);
+  if (path==='my-bookings.html' || guestOnly.has(path)) {
+    if(!current.isAuthenticated){
+      const requested=`${path}${location.search}${location.hash}`;
+      write(sessionStorage,INTENT_KEY,requested);
+      go(`login.html?next=${encodeURIComponent(requested)}`);
+    } else if(guestOnly.has(path) && !current.hasActiveStay){
+      go('index.html','Guest Portal access requires an active checked-in stay. A confirmed booking does not count as check-in.');
+    }
+  }
+  if (nav && current.isAuthenticated) {
+    nav.querySelectorAll('a').forEach(a=>{if(a.textContent.trim().toLowerCase()==='my bookings')a.remove();});
+  }
+  const profileLink='profile.html';
+  document.querySelectorAll('.guest-profile').forEach(box=>{
+    const avatar=box.querySelector('.guest-avatar'), name=box.querySelector('strong');
+    if(current.isAuthenticated){if(avatar)avatar.textContent=initials(current.user.fullName);if(name)name.textContent=current.user.fullName;}
+  });
+  document.querySelectorAll('.guest-sidebar a').forEach(a=>{
+    if(a.textContent.trim().toLowerCase()==='my profile')a.href=profileLink;
+    if(a.classList.contains('guest-logout')){a.href='#logout';a.dataset.mockLogout='';}
+  });
+  document.addEventListener('click',event=>{
+    const logoutButton=event.target.closest('[data-mock-logout]');
+    if(logoutButton){event.preventDefault();logout();return;}
+    const bookLink=event.target.closest('a.nav-book, a[data-book-room], a[data-room-book]');
+    if(!bookLink || current.isAuthenticated)return;
+    event.preventDefault();
+    let destination=safeNext(bookLink.href);
+    if(bookLink.classList.contains('nav-book') && bookLink.href.includes('rooms.html')){
+      const selected=new URL(location.href).searchParams.get('room');
+      destination=selected?`booking.html?room=${encodeURIComponent(selected)}`:'rooms.html';
+    }
+    if(!destination)destination='rooms.html';
+    write(sessionStorage,INTENT_KEY,destination);
+    go(`login.html?next=${encodeURIComponent(destination)}`);
+  },true);
+  document.querySelectorAll('[data-mock-login]').forEach(form=>form.addEventListener('submit',event=>{
+    event.preventDefault();
+    if(!form.reportValidity())return;
+    const input=form.querySelector('[name="username"]');
+    const username=(input?.value||'demo-guest').trim();
+    const fullName=username.includes('@')?username.split('@')[0].replace(/[._-]+/g,' ').replace(/\b\w/g,c=>c.toUpperCase()):username.replace(/[._-]+/g,' ').replace(/\b\w/g,c=>c.toUpperCase());
+    const email=username.includes('@')?username:`${username.toLowerCase().replace(/\s+/g,'.')}@example.test`;
+    const user={username,email,fullName:fullName||'Demo Guest',phone:'01XXXXXXXXX',mock:true};
+    const mode=form.querySelector('[name="mock_account_state"]')?.value||'registered';
+    setLogin(user,mode);
+    const params=new URLSearchParams(location.search);
+    const next=safeNext(params.get('next'))||safeNext(read(sessionStorage,INTENT_KEY,''));
+    sessionStorage.removeItem(INTENT_KEY);
+    go(next||'index.html',mode==='active-guest'?'Signed in to the active guest mock preview.':'Signed in to the registered user mock preview.');
+  }));
+})();

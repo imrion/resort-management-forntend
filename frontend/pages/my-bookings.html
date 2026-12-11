@@ -10,7 +10,7 @@
 <link rel="stylesheet" href="../static/css/home.css">
 <link rel="stylesheet" href="../static/css/responsive.css">
 <!-- {% block extra_css %}{% endblock %} -->
-</head><body><div class="page-loader" role="status" aria-live="polite" aria-label="Loading page" aria-hidden="true"><div class="page-loader__panel"><span class="page-loader__symbol" aria-hidden="true"></span><span class="page-loader__brand">Saltwind Resort</span><span class="page-loader__message">One moment, please</span><span class="page-loader__progress" aria-hidden="true"><i></i></span></div></div>
+</head><body data-auth-preview><div class="page-loader" role="status" aria-live="polite" aria-label="Loading page" aria-hidden="true"><div class="page-loader__panel"><span class="page-loader__symbol" aria-hidden="true"></span><span class="page-loader__brand">Saltwind Resort</span><span class="page-loader__message">One moment, please</span><span class="page-loader__progress" aria-hidden="true"><i></i></span></div></div>
 <a class="skip" href="#main">Skip to content</a>
 <!-- NAVBAR START ({% include 'components/navbar.html' %}) -->
 <header class="site-header"><div class="container site-header__in">
@@ -24,11 +24,11 @@
 <!-- NAVBAR END -->
 <main id="main">
 <!-- CONTENT START ({% block content %}) -->
-<div class="container section section--tight"><nav aria-label="Breadcrumb"><ol class="breadcrumb"><li><a href="index.html">Home</a></li><li aria-current="page">My bookings</li></ol></nav><div class="alert alert--success" role="status"><p>Your booking request #1042 was sent. You will see Confirmed here once the resort approves it.</p><button type="button" data-dismiss aria-label="Dismiss">&times;</button></div>
+<div class="container section section--tight"><nav aria-label="Breadcrumb"><ol class="breadcrumb"><li><a href="index.html">Home</a></li><li aria-current="page">My bookings</li></ol></nav><div class="alert alert--success" role="status"><p>Booking #1042 is confirmed in this frontend preview.</p><button type="button" data-dismiss aria-label="Dismiss">&times;</button></div>
 <div class="page-head"><h1>My bookings</h1><a class="btn btn--primary" href="rooms.html">New booking</a></div>
 <div class="toolbar"><input type="search" placeholder="Search bookings" aria-label="Search bookings" data-filter-table="my-table"><select aria-label="Filter by status" data-filter-table="my-table" data-filter-col="3"><option value="">All statuses</option><option>pending</option><option>confirmed</option><option>completed</option><option>cancelled</option><option>rejected</option></select></div>
 <div class="table-wrap"><table id="my-table"><thead><tr><th>Booking</th><th>Room</th><th>Dates</th><th>Status</th><th class="num">Total</th><th></th></tr></thead><tbody>
-<tr><td>#1042</td><td>Deluxe Sea View (204)</td><td>12 Dec &ndash; 14 Dec</td><td><span class="badge badge--pending">Pending</span></td><td class="num">BDT 8,800</td><td><div class="actions"><a class="btn btn--ghost btn--sm" href="bill.html?booking=1042">View bill</a><button class="btn btn--ghost btn--sm" data-modal-open="cancel-modal" data-record-id="1042" data-action="request-cancellation" data-confirm-text="Request cancellation of booking #1042?">Request cancellation</button></div></td></tr>
+<tr data-booking-preview="1042"><td>#1042</td><td>Deluxe Sea View (204)</td><td>10 Dec &ndash; 12 Dec</td><td><span class="badge badge--confirmed">Confirmed</span></td><td class="num">BDT 8,800</td><td><div class="actions"><a class="btn btn--ghost btn--sm" href="bill.html?booking=1042">View bill</a><button class="btn btn--ghost btn--sm" data-modal-open="cancel-modal" data-record-id="1042" data-action="request-cancellation" data-confirm-text="Request cancellation of booking #1042?">Request cancellation</button></div></td></tr>
 <tr><td>#1018</td><td>Garden Double (112)</td><td>02 Nov &ndash; 04 Nov</td><td><span class="badge badge--completed">Completed</span></td><td class="num">BDT 6,900</td><td><span class="muted">No demo bill</span></td></tr>
 <tr><td>#0987</td><td>Garden Single (101)</td><td>10 Oct &ndash; 11 Oct</td><td><span class="badge badge--rejected">Rejected</span></td><td class="num">BDT 2,500</td><td><span class="muted">No demo bill</span></td></tr>
 </tbody></table></div><div class="empty-state" data-empty-for="my-table" hidden><h3>No bookings found</h3><p class="muted">Change the search or status filter, or make a new booking.</p><a class="btn btn--primary" href="rooms.html">Browse rooms</a></div></div>
@@ -45,10 +45,11 @@
 <div class="modal" id="cancel-modal" role="dialog" aria-modal="true" aria-labelledby="cancel-modal-t" hidden><div class="modal__box"><h2 id="cancel-modal-t">Request cancellation</h2><p data-modal-text></p>
 <form method="post" data-demo><!-- {% csrf_token %} --><input type="hidden" name="record_id"><input type="hidden" name="action"><div class="modal__actions"><button type="button" class="btn btn--ghost" data-modal-close>Cancel</button><button type="submit" class="btn btn--danger">Send request</button></div></form></div></div>
 <script src="../static/js/main.js" defer></script>
+<script src="../static/js/auth-preview.js" defer></script>
 <script src="../static/js/navigation.js" defer></script>
 <script src="../static/js/interactions.js" defer></script>
 <script src="../static/js/forms.js" defer></script>
-<script src="../static/js/charts.js" defer></script>
+<script src="../static/js/guest-portal.js" defer></script>
 <script src="../static/js/animations.js" defer></script>
 <!-- {% block extra_js %}{% endblock %} -->
 </body></html>
