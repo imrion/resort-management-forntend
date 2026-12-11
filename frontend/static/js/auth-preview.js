@@ -29,9 +29,8 @@
     const pending = booking({ id:'1051', bookingId:'1051', bookingStatus:'PENDING', stayStatus:'NOT_ARRIVED', room:'112', roomType:'Garden Double', checkIn:'2026-12-20', checkOut:'2026-12-22', totalAmount:6900, guestPhone:'01700001051' });
     const rejected = booking({ id:'0987', bookingId:'0987', bookingStatus:'REJECTED', stayStatus:'NOT_ARRIVED', room:'101', roomType:'Garden Single', checkIn:'2026-11-15', checkOut:'2026-11-16', guestCount:1, totalAmount:2500, guestPhone:'01700000987' });
     const cancelled = booking({ id:'0972', bookingId:'0972', bookingStatus:'CANCELLED', stayStatus:'NOT_ARRIVED', room:'114', roomType:'Garden Double', checkIn:'2026-10-10', checkOut:'2026-10-12', totalAmount:6900, guestPhone:'01700000972' });
-    if (!activeGuest) return [confirmed, pending, rejected, cancelled];
-    const completed = booking({ id:'1018', bookingId:'1018', bookingStatus:'CONFIRMED', stayStatus:'CHECKED_OUT', checkInAt:'2026-11-02T14:00:00+06:00', checkOutAt:'2026-11-04T11:00:00+06:00', room:'112', roomType:'Garden Double', checkIn:'2026-11-02', checkOut:'2026-11-04', totalAmount:6900, guestPhone:'01700001018' });
-    return [confirmed, pending, rejected, cancelled, completed];
+    if (activeGuest) return [confirmed];
+    return [confirmed, pending, rejected, cancelled];
   };
   const readSession = () => read(sessionStorage, SESSION_KEY, null);
   const readStays = user => {
@@ -81,6 +80,7 @@
     nav.querySelectorAll('a').forEach(link => {
       if (link.textContent.trim().toLowerCase() === 'my bookings') link.remove();
       if (link.textContent.trim().toLowerCase() === 'guest dashboard') link.remove();
+      if (link.textContent.trim().toLowerCase() === 'payments') link.remove();
     });
     nav.querySelector('[data-auth-profile]')?.remove();
     let authArea = nav.querySelector('.site-nav__auth');
@@ -108,6 +108,7 @@
     const menu=document.createElement('div'); menu.className='dropdown__menu'; menu.setAttribute('aria-label','Account menu');
     const preview=document.createElement('p'); preview.className='profile-menu__preview'; preview.textContent='Mock preview session'; menu.append(preview);
     [['My Profile','profile.html'],['My Bookings','my-bookings.html']].forEach(([text,href])=>{ const a=document.createElement('a');a.href=href;a.textContent=text;menu.append(a); });
+    { const a=document.createElement('a');a.href='payments.html';a.textContent='Payments';menu.append(a); }
     const logout=document.createElement('button'); logout.type='button';logout.className='dropdown__link';logout.dataset.mockLogout='';logout.textContent='Log out';menu.append(logout);
     wrapper.append(button,menu); const book=nav.querySelector('.nav-book');nav.insertBefore(wrapper,book || null);
     button.addEventListener('click',event=>{event.stopPropagation();const open=wrapper.classList.toggle('is-open');button.setAttribute('aria-expanded',String(open));});
@@ -201,6 +202,20 @@
         }));
     },
     updateProfile(changes) { const current=state(); if(!current.isAuthenticated)return false; const user={...current.user,...changes}; return write(sessionStorage,SESSION_KEY,{...readSession(),user}); },
+    getPaymentPreview() {
+      const current=state();
+      if(!current.isAuthenticated || !current.user)return {transactions:[],totalPaid:0,outstanding:0};
+      const statuses=['PAID','PENDING','FAILED','REFUNDED'];
+      const transactions=current.stays.map((stay,index)=>{
+        const bookingId=String(stay.bookingRecord.id), stayId=String(stay.stayRecord.id), total=Math.max(0,Number(stay.totalAmount ?? stay.total ?? 0));
+        const status=statuses[index%statuses.length], amount=Math.round(total*.25);
+        return {id:`TXN-${bookingId}-${stayId}`,bookingId,stayId,date:stay.stayRecord.checkInAt || stay.checkIn || '',method:['Card preview','Mobile banking preview','Bank transfer preview','Card preview'][index%4],amount,type:stay.stayRecord.status==='CHECKED_OUT'?'Final Bill':'Advance',status};
+      });
+      const totalPaid=transactions.filter(row=>row.status==='PAID').reduce((sum,row)=>sum+row.amount,0);
+      const eligible=current.stays.filter(stay=>!['REJECTED','CANCELLED'].includes(String(stay.bookingRecord.status).toUpperCase()));
+      const bookingTotals=eligible.reduce((sum,stay)=>sum+Math.max(0,Number(stay.totalAmount ?? stay.total ?? 0)),0);
+      return {transactions,totalPaid,outstanding:Math.max(0,bookingTotals-totalPaid)};
+    },
     applyAdminBookingTransition(bookingId, transition, stayId) {
       const current = state();
       if (!current.isAuthenticated || !current.user) return false;
@@ -236,11 +251,12 @@
   if(notice){sessionStorage.removeItem('saltwind.auth-preview.notice.v1');setTimeout(()=>toast(notice),80);}
   const path=location.pathname.split('/').pop().toLowerCase();
   const guestOnly=new Set(['guest-dashboard.html','guest-food-order.html','guest-services.html','guest-orders.html','bill.html']);
-  if (path==='my-bookings.html' || guestOnly.has(path)) {
+  const authOnly=new Set(['payments.html','booking-details.html','payment-checkout.html']);
+  if (path==='my-bookings.html' || guestOnly.has(path) || authOnly.has(path)) {
     if(!current.isAuthenticated){
       const requested=`${path}${location.search}${location.hash}`;
       write(sessionStorage,INTENT_KEY,requested);
-      if(guestOnly.has(path)) document.body.hidden=true;
+      if(guestOnly.has(path) || authOnly.has(path)) document.body.hidden=true;
       go(`login.html?next=${encodeURIComponent(requested)}`);
     } else if(guestOnly.has(path) && !window.RMSAuthPreview.canUseGuestPortal(new URLSearchParams(location.search).get('stay'))){
       document.body.hidden=true;
@@ -259,6 +275,15 @@
   document.querySelectorAll('.guest-sidebar a').forEach(a=>{
     if(a.textContent.trim().toLowerCase()==='my profile')a.href=profileLink;
     if(a.classList.contains('guest-logout')){a.href='#logout';a.dataset.mockLogout='';}
+  });
+  document.querySelectorAll('.guest-sidebar').forEach(sidebar=>{
+    let payments=sidebar.querySelector('a[href="payments.html"]');
+    if(!payments){payments=document.createElement('a');payments.href='payments.html';payments.innerHTML='<span class="nav-icon" aria-hidden="true">＄</span>Payments';}
+    if(path==='payments.html')payments.setAttribute('aria-current','page');
+    const label=link=>{const copy=link.cloneNode(true);copy.querySelectorAll('.nav-icon,.nav-new').forEach(icon=>icon.remove());return copy.textContent.trim().replace(/\s+/g,' ').toLowerCase();};
+    const orders=[...sidebar.querySelectorAll('a')].find(link=>label(link)==='my orders');
+    const bill=[...sidebar.querySelectorAll('a')].find(link=>label(link)==='my bill');
+    if(orders)orders.after(payments);else if(bill)bill.before(payments);else sidebar.append(payments);
   });
   document.addEventListener('click',event=>{
     const logoutButton=event.target.closest('[data-mock-logout]');

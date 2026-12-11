@@ -190,6 +190,9 @@ Create these named URL patterns, or adapt the template tags to the backend's exi
 | Add customer (Django admin) | `admin:accounts_user_add_customer` (namespaced Django admin route) |
 | Guest dashboard | `guest_dashboard` |
 | Guest services / orders / profile | `guest_services`, `guest_orders`, `guest_profile` |
+| Customer booking details | `customer_booking_detail` **(new proposed contract; authenticated owner-scoped backend view required)** |
+| Customer payment history | `payment_history` **(new proposed contract; authenticated owner-scoped backend view required)** |
+| Payment initiation preview | `payment_checkout` **(new preview route; no gateway endpoint is implemented)** |
 | Admin guest requests | `admin_guest_requests` |
 | Guest check-out request POST | `guest_checkout_request` **(proposed; backend route/view required)** |
 | Admin checkout review/payment/inspection/confirm POSTs | `admin_checkout_review_bill`, `admin_checkout_verify_payment`, `admin_checkout_mark_inspected`, `admin_checkout_confirm` **(proposed; staff-protected backend routes/views required)** |
@@ -203,5 +206,13 @@ The templates remain demo screens: sample menu/table values are HTML, not model 
 Configure login to honor a safe `next` destination and otherwise return the user to the public homepage. A user must not be sent to the Guest Dashboard just because they authenticated; active stay eligibility is a separate backend check. Retain the backend's role-aware admin routing. The guest food order basket currently stores a browser-only preview. Add an authenticated guest-scoped POST view that validates availability and ownership, enforces the non-cancellation rule server-side, records order history, and exposes it to role-protected admin request management. Approval and department fulfillment must remain distinct. Do not infer payment or refund behavior from the frontend.
 
 Service requests require equivalent authenticated POST and guest-scoped history views. Populate the guest bill from the current stay's folio, including line-item dates and amounts, payment history, paid amount, and remaining balance. This frontend does not create or alter charges.
+
+## Customer payments and checkout preview
+
+`payments.html` extends `guest/guest_base.html` and uses the `payment_history` URL contract. The authenticated view should supply only the current user's payment transactions, with transaction ID, Booking and optional Stay references, date, method, amount, type (`ADVANCE` or `FINAL_BILL`), and status (`PAID`, `PENDING`, `FAILED`, or `REFUNDED`). Calculate paid totals from unique transactions with `PAID` status only; pending, failed, and refunded amounts must not increase paid totals. The frontend's deterministic mock fixtures are generated from the current account's preview stays by `RMSAuthPreview.getPaymentPreview()` and are not persisted or sent to Django.
+
+`booking-details.html` is the customer-facing booking detail preview (the existing `admin-booking-detail.html` remains staff-only). Its `customer_booking_detail` view must validate ownership of both booking and optional Stay query parameters and provide the booking total and payment summary from server data. `payment-checkout.html` uses the `payment_checkout` route contract to show a UI-only initiation, confirmation, and not-processed result preview. It must not create a payment, mark a booking confirmed, or grant Guest Dashboard access. A future live checkout requires a separate CSRF-protected backend initiation flow, provider callback/webhook verification, idempotent transaction persistence, and server-side owner/status/amount validation; no SSLCOMMERZ endpoint, payment credentials, or gateway integration is present here.
+
+Keep advance booking payments linked to their Booking and final folio payments linked to the relevant Stay. Do not merge or double count the same transaction in booking summaries and stay folios. The existing My Bill remains the Stay folio; Payments is transaction history and status, not a replacement for that bill. The preview never turns a Pay Now click into a successful payment.
 
 Phase 2 made no backend URL, view, model, authentication, or approval changes.

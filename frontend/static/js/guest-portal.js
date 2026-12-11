@@ -121,6 +121,7 @@
       const actionCell=document.createElement('td');
       const actions=document.createElement('div'); actions.className='actions';
       const bookingId=String(stay.bookingId || stay.id || '');
+      const details=document.createElement('a'); details.className='btn btn--ghost btn--sm'; details.href=`booking-details.html?booking=${encodeURIComponent(bookingId)}&stay=${encodeURIComponent(stay.stayRecord.id)}`; details.textContent='Details'; actions.append(details);
       if (stay.stayStatus === 'CHECKED_IN' && previewState.hasActiveStay) {
         const bill=document.createElement('a'); bill.className='btn btn--ghost btn--sm'; bill.href=`bill.html?booking=${encodeURIComponent(bookingId)}&stay=${encodeURIComponent(stay.stayRecord.id)}`; bill.textContent='View bill'; actions.append(bill);
       }
