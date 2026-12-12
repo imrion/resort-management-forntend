@@ -183,4 +183,5 @@ p{text-align:justify}
 /* Booking navigation has one extra entry; keep its shared sidebar proportions without a visible scrollbar. */
 body:has([data-admin-bookings]) .sidebar{scrollbar-width:none;-ms-overflow-style:none}
 body:has([data-admin-bookings]) .sidebar::-webkit-scrollbar{display:none}
+body:has(.admin-current-guests),body:has(.admin-guest-requests){background-color:#0b1420;background-image:radial-gradient(ellipse at 16% 8%,rgba(43,111,127,.22),transparent 36%),radial-gradient(ellipse at 88% 28%,rgba(154,113,54,.12),transparent 30%),repeating-linear-gradient(0deg,rgba(170,210,224,.055) 0,rgba(170,210,224,.055) 1px,transparent 1px,transparent 48px),repeating-linear-gradient(90deg,rgba(170,210,224,.055) 0,rgba(170,210,224,.055) 1px,transparent 1px,transparent 48px);background-attachment:fixed}
 
