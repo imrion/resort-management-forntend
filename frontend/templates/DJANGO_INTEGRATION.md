@@ -1,6 +1,6 @@
 # Django integration notes
 
-`templates/` contains Django-renderable copies of the existing HTML demo pages. The standalone previews in `pages/` remain separate from Django templates; the profile preview is shared through `pages/profile.html`. Leaf template filenames remain at the template root to preserve the existing integration contract and avoid unnecessary route/template lookup changes. Shared layouts and partials live in `public/`, `guest/`, `admin/`, and `components/` subdirectories.
+`templates/` contains Django-renderable copies of the existing HTML demo pages. The standalone previews in `pages/` remain separate from Django templates; the profile preview is shared through `pages/profile.html`. Templates are organized by purpose under `base/`, `public/`, `accounts/`, `bookings/`, `guest/`, `admin/`, `payments/`, and `errors/`; reusable partials remain in `components/`. Template names passed to Django render calls must include these subdirectories.
 
 ## Project Structure & File Organization Rules
 
@@ -16,7 +16,7 @@ Treat the existing project tree and this document as the source of truth for all
 
 Do not invent folders or duplicate files without a genuine architectural need.
 
-- Django templates belong in `templates/`. Keep existing leaf templates at the template root to preserve the documented lookup contract. Use `public/customer_base.html` for public pages, `guest/guest_base.html` for guest pages, and `admin/admin_base.html` for admin pages. Keep reusable partials in `templates/components/`.
+- Django templates belong in `templates/`. Keep leaf templates in their matching purpose subdirectories. Public pages extend `base/public_base.html`, guest pages extend `base/guest_base.html`, admin pages extend `base/admin_base.html`, and all three layouts extend `base/base.html`. Keep reusable partials in `templates/components/.`
 - CSS belongs in `static/css/`; extend an existing stylesheet when practical.
 - JavaScript belongs in `static/js/`; extend an existing module when practical.
 - Images, SVGs, icons, fonts, and other frontend assets belong under their appropriate existing `static/` asset directories.
@@ -37,14 +37,30 @@ frontend/
 │   └── js/                        # 12 vanilla JavaScript files
 └── templates/
     ├── *.html                     # base.html plus 30 root-level leaf templates
-    ├── public/customer_base.html
-    ├── guest/guest_base.html
-    ├── admin/admin_base.html
+    ├── base/public_base.html
+    ├── base/guest_base.html
+    ├── base/admin_base.html
     ├── components/                # 5 shared partials
     └── DJANGO_INTEGRATION.md
 ```
 
-The current root-level leaf templates are `403.html`, `404.html`, `admin-bills.html`, `admin-booking-detail.html`, `admin-bookings.html`, `admin-current-guests.html`, `admin-customers.html`, `admin-dashboard.html`, `admin-food-form.html`, `admin-foods.html`, `admin-guest-requests.html`, `admin-room-form.html`, `admin-rooms.html`, `admin-service-form.html`, `admin-services.html`, `bill.html`, `booking.html`, `food-menu.html`, `guest-dashboard.html`, `guest-food-order.html`, `guest-orders.html`, `guest-profile.html`, `guest-services.html`, `index.html`, `login.html`, `my-bookings.html`, `profile.html`, `register.html`, `room-detail.html`, and `rooms.html`. Keep these filenames at the root of `templates/`; templates are rendered by their existing names, for example `guest-food-order.html`, while layouts and partials are addressed by relative template names such as `guest/guest_base.html` and `components/guest_sidebar.html`.
+The Django template tree is organized as follows:
+
+```text
+templates/
+├── base/ (base.html, public_base.html, guest_base.html, admin_base.html)
+├── components/ (5 reusable partials)
+├── public/ (index.html, rooms.html, room-detail.html, food-menu.html)
+├── accounts/ (login.html, register.html, profile.html)
+├── bookings/ (booking.html, booking-details.html, my-bookings.html)
+├── guest/ (guest-dashboard.html, guest-orders.html, guest-food-order.html, guest-services.html, bill.html, guest-profile.html)
+├── admin/ (13 admin templates)
+├── payments/ (payments.html, payment-checkout.html)
+├── errors/ (403.html, 404.html)
+└── DJANGO_INTEGRATION.md
+```
+
+Render names now include their category, for example `guest/guest-food-order.html` and `admin/admin-dashboard.html`. The standalone previews in `pages/` remain separate and unchanged.
 
 The 30 standalone preview filenames in `pages/` are `403.html`, `404.html`, `admin-bills.html`, `admin-booking-detail.html`, `admin-bookings.html`, `admin-current-guests.html`, `admin-customer-form.html`, `admin-customers.html`, `admin-dashboard.html`, `admin-food-form.html`, `admin-foods.html`, `admin-guest-requests.html`, `admin-room-form.html`, `admin-rooms.html`, `admin-service-form.html`, `admin-services.html`, `bill.html`, `booking.html`, `food-menu.html`, `guest-dashboard.html`, `guest-food-order.html`, `guest-orders.html`, `guest-services.html`, `index.html`, `login.html`, `my-bookings.html`, `profile.html`, `register.html`, `room-detail.html`, and `rooms.html`.
 
@@ -80,11 +96,11 @@ Extend these existing files before adding new ones where their responsibility fi
 | `static/js/service-carousel.js` | Public services carousel |
 | `static/js/admin-current-guests.js` | Checked-in guest management list; isolated preview rendering |
 
-The shared base loads `variables.css`, `base.css`, `components.css`, and `forms.css`, then common scripts `main.js`, `auth-preview.js`, `navigation.js`, and `animations.js`. Layout bases add their own shared CSS and guest script. Leaf templates add page-specific files through blocks. Google Fonts are loaded from the external Google Fonts stylesheet in `base.html`; no local font files currently exist.
+The shared base loads `variables.css`, `base.css`, `components.css`, and `forms.css`, then common scripts `main.js`, `auth-preview.js`, `navigation.js`, and `animations.js`. Layout bases add their own shared CSS and guest script. Leaf templates add page-specific files through blocks. Google Fonts are loaded from the external Google Fonts stylesheet in `base/base.html`; no local font files currently exist.
 
 The shared token file defines the current navy, sea, gold, cyan, text, radius, spacing, shadow, and glass values. Headings use Cormorant Garamond and body text uses DM Sans. Public site styling comes from `home.css`; dashboard shell styling comes from `dashboard.css`; guest-specific portal styling comes from `guest-portal.css`. Reuse these tokens and layout styles when extending a matching area instead of introducing a parallel design system.
 
-Templates use inheritance from `base.html`, named `{% url %}` links, `{% static %}` asset paths, and CSRF tokens on POST forms. Existing `data-demo` forms remain browser previews; they do not persist to a database. `forms.js` continues to intercept only forms marked with `data-demo`; remove that marker when a form is connected to a real Django POST view.
+Templates use inheritance from `base/base.html`, named `{% url %}` links, `{% static %}` asset paths, and CSRF tokens on POST forms. Existing `data-demo` forms remain browser previews; they do not persist to a database. `forms.js` continues to intercept only forms marked with `data-demo`; remove that marker when a form is connected to a real Django POST view.
 
 ## Configure Django
 
@@ -109,10 +125,10 @@ The reusable sidebar partials use `request.resolver_match.url_name` for active n
 
 ## Template layout
 
-- `base.html`: document head, common fonts/CSS, loader, and common JavaScript.
-- `public/customer_base.html`: public navbar, content, footer.
-- `guest/guest_base.html`: guest sidebar, topbar, and content shell.
-- `admin/admin_base.html`: admin sidebar, topbar, and content shell.
+- `base/base.html`: document head, common fonts/CSS, loader, and common JavaScript.
+- `base/public_base.html`: public navbar, content, footer.
+- `base/guest_base.html`: guest sidebar, topbar, and content shell.
+- `base/admin_base.html`: admin sidebar, topbar, and content shell.
 - `components/`: shared navbar, footer, guest sidebar, admin sidebar, and shared profile content.
 - Root level leaf templates extend the relevant layout; filenames are retained for compatibility.
 
@@ -120,7 +136,7 @@ Page-specific styles load through the `page_css` block in each layout. Public an
 
 ## Authentication state and navigation
 
-The frontend has no Django backend in this repository. `static/js/auth-preview.js` exposes a browser-only mock data API; customer login, redirect, profile, and navigation behavior runs only on standalone pages marked `data-auth-preview`. The mock session is tab-scoped in `sessionStorage`; account-scoped booking examples are in `localStorage` under `saltwind.auth-preview.stays.v1`. Each preview booking keeps `bookingRecord` (booking ID and booking status) separate from `stayRecord` (stay status, eligibility, and check-in/out timestamps), with flattened compatibility values returned to existing guest UI readers. Admin preview transitions update only the currently selected mock account; with no customer preview account selected, row changes are temporary UI demonstrations. The Django templates keep the shared script through `base.html`. This is mock UI data, not authentication, authorization, or resort account data. Production Django views must authorize staff and customers and enforce all transitions server-side.
+The frontend has no Django backend in this repository. `static/js/auth-preview.js` exposes a browser-only mock data API; customer login, redirect, profile, and navigation behavior runs only on standalone pages marked `data-auth-preview`. The mock session is tab-scoped in `sessionStorage`; account-scoped booking examples are in `localStorage` under `saltwind.auth-preview.stays.v1`. Each preview booking keeps `bookingRecord` (booking ID and booking status) separate from `stayRecord` (stay status, eligibility, and check-in/out timestamps), with flattened compatibility values returned to existing guest UI readers. Admin preview transitions update only the currently selected mock account; with no customer preview account selected, row changes are temporary UI demonstrations. The Django templates keep the shared script through `base/base.html`. This is mock UI data, not authentication, authorization, or resort account data. Production Django views must authorize staff and customers and enforce all transitions server-side.
 
 In Django-rendered pages, the public navbar expects `user.is_authenticated` and `has_active_stay`. The backend should compute `has_active_stay` from at least one eligible Stay whose stay status is `CHECKED_IN`. Do not infer it from a Booking with status `CONFIRMED`. The navbar then shows Login/Register for visitors, a profile menu for registered users, and the Guest Dashboard link only for an active guest. The guest base and its routes must be protected by backend authorization independently of template visibility.
 
@@ -209,7 +225,7 @@ Service requests require equivalent authenticated POST and guest-scoped history 
 
 ## Customer payments and checkout preview
 
-`payments.html` extends `guest/guest_base.html` and uses the `payment_history` URL contract. The authenticated view should supply only the current user's payment transactions, with transaction ID, Booking and optional Stay references, date, method, amount, type (`ADVANCE` or `FINAL_BILL`), and status (`PAID`, `PENDING`, `FAILED`, or `REFUNDED`). Calculate paid totals from unique transactions with `PAID` status only; pending, failed, and refunded amounts must not increase paid totals. The frontend's deterministic mock fixtures are generated from the current account's preview stays by `RMSAuthPreview.getPaymentPreview()` and are not persisted or sent to Django.
+`payments.html` extends `base/guest_base.html` and uses the `payment_history` URL contract. The authenticated view should supply only the current user's payment transactions, with transaction ID, Booking and optional Stay references, date, method, amount, type (`ADVANCE` or `FINAL_BILL`), and status (`PAID`, `PENDING`, `FAILED`, or `REFUNDED`). Calculate paid totals from unique transactions with `PAID` status only; pending, failed, and refunded amounts must not increase paid totals. The frontend's deterministic mock fixtures are generated from the current account's preview stays by `RMSAuthPreview.getPaymentPreview()` and are not persisted or sent to Django.
 
 `booking-details.html` is the customer-facing booking detail preview (the existing `admin-booking-detail.html` remains staff-only). Its `customer_booking_detail` view must validate ownership of both booking and optional Stay query parameters and provide the booking total and payment summary from server data. `payment-checkout.html` uses the `payment_checkout` route contract to show a UI-only initiation, confirmation, and not-processed result preview. It must not create a payment, mark a booking confirmed, or grant Guest Dashboard access. A future live checkout requires a separate CSRF-protected backend initiation flow, provider callback/webhook verification, idempotent transaction persistence, and server-side owner/status/amount validation; no SSLCOMMERZ endpoint, payment credentials, or gateway integration is present here.
 
